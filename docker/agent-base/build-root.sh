@@ -18,8 +18,9 @@ nix build --print-build-logs --no-write-lock-file \
   --option extra-trusted-public-keys "$pub" \
   -o /opt/agent-base/home "path:/src#packages.${system}.agent-base-home"
 
-# keep build-time paths (nixpkgs sources, toolchains) in the cache as well
-nix copy --all --to "file://$cache?compression=zstd&secret-key=$key"
+# keep build-time paths (nixpkgs sources, toolchains) in the cache as well;
+# parallel-compression: zstd on all cores instead of one thread per path
+nix copy --all --to "file://$cache?compression=zstd&parallel-compression=true&secret-key=$key"
 
 if ! grep -q "^[^:]*:[^:]*:${AGENT_GID}:" /etc/group; then
   echo "agent:x:${AGENT_GID}:" >>/etc/group
@@ -28,7 +29,8 @@ echo "agent:x:${AGENT_UID}:${AGENT_GID}:pi agent:/home/agent:/nix/var/nix/profil
 
 home=/home/agent
 hm="$(readlink -f /opt/agent-base/home)"
-mkdir -p "$home"
+# ~/.claude: else docker creates it root-owned for the ~/.claude/projects mount
+mkdir -p "$home" "$home/.claude"
 cp -rsT "$(readlink -f "$hm/home-files")" "$home"
 find "$home" -type d -exec chmod u+w {} + # copied dirs inherit store permissions
 ln -s "$(readlink -f "$hm/home-path")" "$home/.nix-profile"

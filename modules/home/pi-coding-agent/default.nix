@@ -106,6 +106,10 @@ in {
         pkgs.agent-container
       ];
 
+    ## global pi extensions (auto-discovered in ~/.pi/agent/extensions/*/index.ts);
+    ## tests: node --test modules/home/pi-coding-agent/extensions/auto-exit/*.test.mjs
+    home.file.".pi/agent/extensions/auto-exit".source = ./extensions/auto-exit;
+
     ## pi-lens global config (replaces a hand-written ~/.pi-lens/config.json)
     home.file.".pi-lens/config.json".source = (pkgs.formats.json {}).generate "pi-lens-config.json" {
       format.enabled = false;

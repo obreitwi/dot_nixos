@@ -102,7 +102,7 @@ in {
     pkgs.fd
 
     pkgs.ast-grep
-    pkgs.sem-diff
+    #pkgs.sem-diff
 
     pkgs.imagemagick
 
