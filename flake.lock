@@ -273,11 +273,11 @@
     "dot-zsh": {
       "flake": false,
       "locked": {
-        "lastModified": 1794935100,
-        "narHash": "sha256-eu9I0zw1QODSwXk5ErKtj+UwNMMv4BLlTwn5c8UyV1w=",
+        "lastModified": 1796037699,
+        "narHash": "sha256-cjSyROVRrH3BVy8GkgMHgalcWVsRiOtQn4y5dw6sKAk=",
         "owner": "obreitwi",
         "repo": "dot_zsh",
-        "rev": "c52aea002db0b5d7f993e30790f130df9bc47904",
+        "rev": "e63c34799dcc7cbdf18382d0a8b8c63481a0c740",
         "type": "github"
       },
       "original": {
