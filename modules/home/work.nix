@@ -13,7 +13,7 @@
     home.packages = with pkgs; [
       grpcrl
       neorg-task-sync
-      slack
+      #slack
     ];
   };
 }

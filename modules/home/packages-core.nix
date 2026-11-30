@@ -13,6 +13,7 @@
       pkgs.nurl
       # pkgs.dix # not building atm
       pkgs.nvd
+      pkgs.tack # replacement for flake inputs
 
       # base setup
       pkgs.bashInteractive
