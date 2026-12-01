@@ -27,9 +27,6 @@ nixpkgs = "nixpkgs"
 
 [inputs.nixpkgs]
 url = "github:NixOS/nixpkgs/nixos-unstable"
-patches = [
-    "./patches/nixpkgs/codecompanion_disable_checks.patch"
-]
 
 [inputs.nixpkgs-stable]
 url = "github:NixOS/nixpkgs/nixos-25.11"

@@ -12,6 +12,7 @@
     "neorg-task-sync": "github:obreitwi/neorg-task-sync",
     "nix-index-database": "github:nix-community/nix-index-database",
     "nixGL": "github:nix-community/nixGL",
+    "nixpkgs": "github:NixOS/nixpkgs/nixos-unstable",
     "nixpkgs-stable": "github:NixOS/nixpkgs/nixos-25.11",
     "nixvim": "github:nix-community/nixvim/main",
     "pydemx": "github:obreitwi/pydemx",
@@ -134,9 +135,10 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nixvim",
-    "rev": "b67578f451bd779e79ec42f8153a403421a4b266",
-    "narHash": "sha256-1d33ym1V/UxX9pcNbrpG0/P8riFHE8VuVAc3T8WN52I=",
-    "lastModified": 1794943345
+    "rev": "7d41d2cb455a3f1426e36339832b032731ef7d8b",
+    "narHash": "sha256-4gPWTIkBtpaCcMT4cdCvWtgMEJ0x4HTLpZMoA9AnIoA=",
+    "lastModified": 1796144338,
+    "public": true
   },
   "pydemx": {
     "type": "github",
