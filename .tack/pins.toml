@@ -27,6 +27,9 @@ nixpkgs = "nixpkgs"
 
 [inputs.nixpkgs]
 url = "github:NixOS/nixpkgs/nixos-unstable"
+patches = [
+	"https://github.com/NixOS/nixpkgs/pull/563086.patch"
+]
 
 [inputs.nixpkgs-stable]
 url = "github:NixOS/nixpkgs/nixos-25.11"
