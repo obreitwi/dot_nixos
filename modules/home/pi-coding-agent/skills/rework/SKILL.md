@@ -16,12 +16,12 @@ be untracked working artifacts. If several plausible files exist, ask.
 ## Principles
 
 - The `REVIEW.md` is the task list; the `PLAN.md` is the intent it must still serve.
-- Respect severity strictly (see below) — don't gold-plate HINTs, don't skip CRITICALs.
+- Respect severity strictly (see below) — do not gold-plate HINTs, do not skip CRITICALs.
 - Keep edits minimal, targeted, matching existing style — reworking should *reduce*
   code, not grow it.
 - Never silently ignore a finding — every one gets a recorded disposition.
 
-## Severity handling
+## Severity rules
 
 - **CRITICAL** — must be acted upon. No skipping. If you believe a CRITICAL is
   wrong, stop and ask the user before proceeding.
@@ -32,20 +32,25 @@ be untracked working artifacts. If several plausible files exist, ask.
 
 ## Phase 1 — Load & triage
 
+0. **QA mode** — if the last section of `REVIEW.md` is a `## QA review — Round <N>`
+   (written by `review` after the `qa` skill), its findings are the task list.
+   Scope is the round's changes (`git diff <Base>..HEAD`, `Base:` from the matching
+   `## PR QA — Round <N>` header) rather than only `HEAD`. Reply-wording findings
+   are fixed: edit the `Reply:` text of that comment in the `PR QA` section.
 1. Read `REVIEW.md` and `PLAN.md` in full. If `REVIEW.md` is empty, unreadable,
    or not a review, stop and tell the user.
 2. Inspect the current commit: `git show --stat HEAD` and `git show HEAD`.
 3. Build a triage list of every finding: severity, location (file:line), the
    requested change, and how it relates to the plan's intent.
-4. Order the work: CRITICAL first, then SUGGESTION, then any HINT worth doing.
+4. Order the work: CRITICAL first, then SUGGESTION, then any HINT worth the effort.
 
-If any finding conflicts with the plan's intent, surface it before editing.
+If any finding conflicts with the plan's intent, surface it before any edit.
 
 ## Phase 2 — Verify findings against code
 
-Before editing, confirm each actionable finding still applies:
+Before any edit, confirm each actionable finding still applies:
 - The cited file:line and construct still exist as described.
-- The suggested change doesn't break something the review missed.
+- The suggested change does not break something the review missed.
 - For "reuse existing infrastructure" findings, locate the exact helper/fixture
   to reuse (search the codebase) so the rework actually shares it.
 
@@ -72,7 +77,9 @@ Summarize, per finding: **done** / **rejected (rationale)** / **deferred HINT** 
 **stale (skipped)**. Confirm all CRITICALs are done. Note what was verified.
 
 Optionally append the dispositions to `REVIEW.md` (or a `REWORK.md`) so the trail
-persists. Do **not** commit `PLAN.md` or `REVIEW.md` — they're working artifacts.
+persists. In QA mode this is **mandatory**: append `### Rework dispositions` under
+the `## QA review — Round <N>` section — `qa` reads it to decide whether to publish.
+Do **not** commit `PLAN.md` or `REVIEW.md` — they are working artifacts.
 
 ## Phase 6 — Commit
 

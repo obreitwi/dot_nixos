@@ -8,7 +8,7 @@ description: Reviews the current toplevel commit against an untracked PLAN.md in
 Critically review the current toplevel commit against its `PLAN.md`. Verify the
 commit fulfills the plan, then pressure-test the implementation for **verbosity**
 (less code is better) and **uniformity** (matches the surrounding codebase).
-Read-only — report findings, don't fix.
+Read-only — report findings, do not fix.
 
 Plan path may be given as the skill argument; else default to `PLAN.md` in the
 worktree toplevel (`git rev-parse --show-toplevel`). The plan is expected to be
@@ -36,6 +36,9 @@ Tag each finding with exactly one severity so the reworker knows how to act:
 
 ## Phase 1 — Load context
 
+0. **QA mode** — check if `REVIEW.md` ends with a `## PR QA — Round <N>` section
+   from the `qa` skill. If it has no matching `## QA review — Round <N>` yet,
+   review that round instead of the whole commit — see *QA mode* below.
 1. Resolve the plan (arg or toplevel `PLAN.md`); read it in full. If empty,
    unreadable, or not an implementation plan, stop and tell the user.
 2. Identify the toplevel commit: `git rev-parse --abbrev-ref HEAD`, then inspect
@@ -70,14 +73,14 @@ Push hard on code volume — less code executed and maintained is better.
     exists in the test suite (search the codebase to confirm).
   - Keep the amount of test code *executed* low — prefer parameterized/table-driven
     tests over near-duplicate cases; collapse repetitive arrange/act blocks.
-  - Flag verbose mocking, redundant assertions, and setup that could be shared via
+  - Flag verbose mocks, redundant assertions, and setup that could be shared via
     existing `@BeforeEach`/fixtures.
-  - Tests should still assert something meaningful — don't cut coverage to cut lines.
+  - Tests should still assert something meaningful — do not cut coverage to cut lines.
 
 ## Phase 4 — Challenge: uniformity
 
 Check the implementation blends with the existing codebase:
-- **Conventions** — naming, layout, module structure, error handling, logging,
+- **Conventions** — naming, layout, module structure, errors, logs,
   serialization, DI wiring match sibling code (compare against an established
   reference module).
 - **Patterns** — reuses established idioms/helpers instead of inventing new ones
@@ -110,5 +113,29 @@ End with a severity summary count (e.g. `3 CRITICAL, 5 SUGGESTION, 2 HINT`).
 
 Be honest: if the implementation is lean and uniform, say so and why. If not,
 be specific about what to change. **Do not** implement the changes — this skill
-ends at the report. If the user wants fixes, hand off to the appropriate editing
+ends at the report. If the user wants fixes, hand off to the appropriate edit
 workflow.
+
+## QA mode
+
+Reviews one round of PR work done by the `qa` skill. Same principles and severity
+tags; the scope is the round, not the whole branch.
+
+1. Read `PLAN.md`, all of `REVIEW.md`, the PR and its comments (same `gh` calls as
+   `qa` Phase 2). The round's changes are `git diff <Base>..HEAD` and
+   `git log <Base>..HEAD`, with `Base:` from the round header.
+2. Apply Phases 2–4 to those changes, plus check:
+   - every unhandled human comment has a disposition in the round;
+   - each fix is correct and complete, keeps earlier asks of its thread, and
+     the cited shas exist and contain it;
+   - each reply is accurate, matches its fix, polite and concise; rebuttals and
+     deferrals have a sound rationale;
+   - CI failures are addressed and verification is recorded green;
+   - a base merge (if any) is sane; no rewritten history; commits follow the
+     `fixup! ` convention.
+3. **Append** to `REVIEW.md`; do not overwrite it or create an alternative file.
+   Add `## QA review — Round <N>` with verdict, severity-tagged findings (reply
+   wording problems cite the comment id), and the severity count. Earlier
+   sections stay.
+
+Next step: `rework` if there are findings, else `qa` to publish.
