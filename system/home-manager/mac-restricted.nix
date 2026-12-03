@@ -102,7 +102,8 @@ in {
     pkgs.fd
 
     pkgs.ast-grep
-    #pkgs.sem-diff
+    # pkgs.sem-diff # build-issues
+    pkgs.sem-diff
 
     pkgs.imagemagick
 

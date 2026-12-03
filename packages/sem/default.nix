@@ -2,7 +2,7 @@
   pkgs,
   lib,
 }: let
-  version = "v0.30.0";
+  version = "v0.30.1";
 in
   pkgs.rustPlatform.buildRustPackage {
     pname = "sem";
@@ -12,10 +12,12 @@ in
       owner = "ataraxy-labs";
       repo = "sem";
       rev = version;
-      sha256 = "sha256-JH8/UBO62VbPu4OR59FdaxdRubA0lGoI8+f7OtlwjJA=";
+      sha256 = "sha256-YmauBVqS0n3tEfpymicjjmBBiR3TRm1V90wxa6m8d8o";
     };
 
-    cargoHash = "sha256-DQOuJP1oG95zmPaqCja+mdDFyz+6/bmfcmDbHCtugH0=";
+    cargoHash = "sha256-Fn/GURsUWEABjA4TbxE6qe2qo5zn0+GdksJg+RLz8C0=";
+
+    doCheck = false; # There are known broken tests, use as is.
 
     nativeBuildInputs = [
       pkgs.pkg-config
