@@ -30,7 +30,7 @@ experimental-features = nix-command flakes
 ### agent-base docker image
 
 `docker/agent-base` builds a docker image with `pi` and its home-manager config
-(`modules/home/pi-coding-agent`, Bedrock settings, pi packages pre-installed)
+(`modules/home/pi-coding-agent`, Bedrock settings, skills, pi packages pre-installed)
 plus `claude`. Nix runs inside `docker build`, so no Linux builder is needed on
 the host. The `agent-container` wrapper (`packages/agent-container`) comes with
 the pi module (host only).

@@ -172,6 +172,9 @@ in {
       settings =
         {
           theme = "gruvbox-dark-hard";
+          ## global skills from this repo (store path); ~/.pi/agent/skills stays
+          ## for unmanaged skills (mounted read-only into agent-container)
+          skills = ["${./skills}"];
           packages =
             [
               "git:https://github.com/hasit/pi-community-themes" # for theme
