@@ -31,6 +31,9 @@
   config = {
     clipboard.providers.xclip.enable = !config.my.isMacOS;
 
-    #extraConfigLuaPre = config.build.nvimPackage.passthru.providerLuaRc;
+    extraConfigLua = ''
+      vim.cmd("packadd nvim.undotree")
+      vim.keymap.set("n", "<leader>ut", require("undotree").open)
+    '';
   };
 }
