@@ -69,6 +69,11 @@
         ngx.log(ngx.CRIT, json.encode(data));
       '';
   };
+
+  mailserver = {
+    domain = "breitwieser.eu";
+    fqdn = "mail.${mailserver.domain}";
+  };
 in {
   imports = [
     ../../../modules/nixos/server
@@ -264,6 +269,8 @@ in {
         }
       ];
 
+      "${mailserver.fqdn}" = myUtils.nginxACME mailserver.domain;
+
       "initialcommit.org" = nginxDefault "initialcommit.org";
       "www.initialcommit.org" = nginxDefault "initialcommit.org";
 
@@ -278,6 +285,45 @@ in {
       "www.breitwieser.eu" = nginxDefault "breitwieser.eu";
     };
   };
+
+  services.postgresql = {
+    package = pkgs.postgresql_17;
+  };
+
+  services.roundcube = {
+    enable = true;
+    hostName = mailserver.fqdn; # the nginx vhost
+    package = pkgs.roundcube.withPlugins (
+      plugins:
+        with plugins; [
+          # external plugins to be included
+          # https://search.nixos.org/packages?query=roundcubePlugins
+          persistent_login
+        ]
+    );
+    # activate plugins
+    plugins = [
+      "persistent_login"
+      "managesieve" # built-in
+    ];
+    dicts = with pkgs.aspellDicts; [
+      # https://search.nixos.org/packages?query=aspellDicts
+      en
+      de
+    ];
+    maxAttachmentSize = 128;
+    extraConfig = ''
+      $config['imap_host'] = "ssl://${mailserver.fqdn}";
+      $config['smtp_host'] = "ssl://${mailserver.fqdn}";
+      $config['smtp_user'] = "%u";
+      $config['smtp_pass'] = "%p";
+
+      $config['managesieve_host'] = "tls://${mailserver.fqdn}";
+      $config['managesieve_port'] = 4190;
+      $config['managesieve_usetls'] = true;
+    '';
+  };
+
   # restart nginx every morning at 6:00 to update reverse proxy
   systemd.timers."restart-nginx" = {
     wantedBy = ["timers.target"];
@@ -305,14 +351,13 @@ in {
       "initialcommit.org"
       "zqnr.de"
     ];
-    mailDomain = "breitwieser.eu";
-    acme = myUtils.nginxACME mailDomain;
+    acme = myUtils.nginxACME mailserver.domain;
   in {
     enable = true;
 
     stateVersion = 3;
 
-    fqdn = "mail.${mailDomain}";
+    fqdn = mailserver.fqdn;
     inherit domains;
 
     x509.certificateFile = acme.sslCertificate;
@@ -323,8 +368,10 @@ in {
       catchAll = domains;
     };
 
-    enablePop3 = true;
-    enablePop3Ssl = true;
+    listeners = {
+      pop3.enable = true;
+      pop3s.enable = true;
+    };
   };
 
   services.gnome.gcr-ssh-agent.enable = false;

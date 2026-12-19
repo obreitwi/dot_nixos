@@ -25,7 +25,7 @@ in {
   config = lib.mkIf nextcloud.enable {
     services.nextcloud = {
       enable = true;
-      package = pkgs.nextcloud34;
+      package = pkgs.nextcloud35;
       inherit (nextcloud) hostName;
 
       # Instead of using pkgs.nextcloud28Packages.apps,
