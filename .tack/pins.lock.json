@@ -169,9 +169,9 @@
     "type": "github",
     "owner": "obreitwi",
     "repo": "rev-cli-rs",
-    "rev": "f10fb9fc345a9ee2d917a773b730fd4d80f5576b",
-    "narHash": "sha256-lJXp/2WNDnSIJl2dVRdYEgYdDIPuXwDhyNuriZRR5CM=",
-    "lastModified": 1797425673
+    "rev": "5f99f4a19cd7c649ae03a0ae5c85c1ab02184df8",
+    "narHash": "sha256-p9bxbFEj5eSXvWzGwZ41Ppq3QNwHFnji4Rv+xFiX+Rw=",
+    "lastModified": 1797517634
   },
   "stylix": {
     "type": "github",

@@ -55,7 +55,11 @@
     bashrcExtra = ''
       . "$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh"
       . /opt/agent-base/ca-env.sh
+      . /opt/agent-base/gradle-env.sh
     '';
-    profileExtra = ". /opt/agent-base/ca-env.sh";
+    profileExtra = ''
+      . /opt/agent-base/ca-env.sh
+      . /opt/agent-base/gradle-env.sh
+    '';
   };
 }

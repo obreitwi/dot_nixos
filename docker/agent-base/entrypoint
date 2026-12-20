@@ -1,6 +1,7 @@
 #!/bin/sh
 # Entry point of the agent-base image. Loads the home-manager session variables,
-# adds an optional corporate CA (see ca-env.sh) and runs the given command.
+# adds an optional corporate CA (see ca-env.sh), the Gradle proxy config (see
+# gradle-env.sh) and runs the given command.
 set -eu
 
 hm_vars="$HOME/.nix-profile/etc/profile.d/hm-session-vars.sh"
@@ -13,5 +14,8 @@ fi
 
 # shellcheck source=docker/agent-base/ca-env.sh
 . /opt/agent-base/ca-env.sh
+
+# shellcheck source=docker/agent-base/gradle-env.sh
+. /opt/agent-base/gradle-env.sh
 
 exec "$@"

@@ -8,11 +8,13 @@ flake_dir="${NH_FLAKE:-$HOME/git/dot_nixos}"
 ca_file="${AGENT_CONTAINER_CA:-$HOME/.local/share/certs/zscaler.cer}"
 pi_dir="$HOME/.pi/agent"
 home=/home/agent
+# Gradle home of the container: never the host's ~/.gradle (host Gradle runs its init.d scripts and reads its properties)
+gradle_volume="agent-base-gradle"
 
 usage() {
   cat <<EOF
 Usage:
-  agent-container build [--update-extensions] [--uid N] [--gid N] [docker-build-args...]
+  agent-container build [--uid N] [--gid N] [docker-build-args...]
   agent-container pi|claude|inspect [--image IMG] [--network NET]
                             [--mount PATH[:ro]]... [--] [args...]
   agent-container prune-cache [docker-buildx-prune-args...]
@@ -28,15 +30,15 @@ Commands:
   claude              Run claude (via Bedrock) in the current directory; only
                       AWS credentials, the CA, GitHub token and git author
                       are passed in, and ~/.claude/projects (sessions) mounted.
-  (all agents)        ~/.gradle is mounted.
+  (all agents)        The named volume $gradle_volume is the Gradle home;
+                      the host ~/.gradle/caches/modules-2 is mounted read-only
+                      as dependency cache (GRADLE_RO_DEP_CACHE).
   inspect             Run bash in the current directory, set up as for pi and
                       claude (e.g. to check the environment).
   prune-cache         Remove the nix build cache of the image (cache mounts;
                       the next build starts from zero). E.g. -f: no prompt.
 
 Build options:
-  --update-extensions Update the pi extensions to their latest version (else
-                      the ones of the current image are kept)
   --uid N             uid of the agent user (default: $(id -u))
   --gid N             gid of the agent user (default: $(id -g))
 
@@ -91,12 +93,12 @@ forward_env() {
 }
 
 cmd_build() {
-  local uid gid update_extensions=""
+  local uid gid
   uid="$(id -u)"
   gid="$(id -g)"
   while [ $# -gt 0 ]; do
     case "$1" in
-      --update-extensions) update_extensions=1; shift ;;
+      --update-extensions) die "removed: update the pinned pi extensions with 'nix run .#update-pi-extensions'" ;;
       --uid) uid="$2"; shift 2 ;;
       --gid) gid="$2"; shift 2 ;;
       -h | --help) usage; exit 0 ;;
@@ -110,22 +112,9 @@ cmd_build() {
     secret=(--secret "id=ca,src=$ca_file")
   fi
 
-  # The pi extensions layer of the Dockerfile is cached per PI_EXTENSIONS_BUILD_ID: a new value fetches
-  # the latest extensions, the value of the current image (its label) keeps them.
-  local extensions_id=""
-  if [ -n "$update_extensions" ]; then
-    extensions_id="$(date +%s)-$$"
-  else
-    extensions_id="$(docker image inspect -f '{{ index .Config.Labels "pi-extensions-build-id" }}' \
-      agent-base:latest 2>/dev/null || true)"
-    # no image or no label
-    [ "$extensions_id" != "<no value>" ] || extensions_id=""
-  fi
-
   exec docker build \
     --build-arg "AGENT_UID=$uid" \
     --build-arg "AGENT_GID=$gid" \
-    --build-arg "PI_EXTENSIONS_BUILD_ID=$extensions_id" \
     "${secret[@]}" \
     -t agent-base:latest \
     -f "$flake_dir/docker/agent-base/Dockerfile" \
@@ -208,7 +197,7 @@ github_git_args() {
 
 pi_args() {
   # Create the mount sources, else docker creates them as root-owned directories.
-  mkdir -p "$pi_dir/sessions" "$pi_dir/skills" "$pi_dir/pi-subagents"
+  mkdir -p "$pi_dir/sessions" "$pi_dir/skills"
   local f
   for f in auth.json trust.json; do
     if [ ! -e "$pi_dir/$f" ]; then
@@ -218,12 +207,16 @@ pi_args() {
   args+=(
     -v "$pi_dir/sessions:$home/.pi/agent/sessions"
     -v "$pi_dir/auth.json:$home/.pi/agent/auth.json"
-    -v "$pi_dir/trust.json:$home/.pi/agent/trust.json"
+    -v "$pi_dir/trust.json:$home/.pi/agent/trust.json:ro"
     -v "$pi_dir/skills:$home/.pi/agent/skills:ro"
-    -v "$pi_dir/pi-subagents:$home/.pi/agent/pi-subagents"
   )
-  # optional files; mcp.json holds the global MCP servers
-  for f in caveman.json mcp.json mcp-auth.json; do
+  # mcp.json holds the global MCP servers. Read-only, like trust.json: host pi starts MCP server commands and
+  # trusts directories from them.
+  if [ -e "$pi_dir/mcp.json" ]; then
+    args+=(-v "$pi_dir/mcp.json:$home/.pi/agent/mcp.json:ro")
+  fi
+  # optional files
+  for f in caveman.json mcp-auth.json; do
     if [ -e "$pi_dir/$f" ]; then
       args+=(-v "$pi_dir/$f:$home/.pi/agent/$f")
     fi
@@ -302,10 +295,13 @@ cmd_run() {
   if [ -r "$ca_file" ]; then
     args+=(-v "$ca_file:/run/secrets/ca:ro")
   fi
-  # Gradle home for every agent; the image's own ~/.gradle is not writable by the agent user.
-  # Create the mount source, else docker creates it as a root-owned directory.
-  mkdir -p "$HOME/.gradle"
-  args+=(-v "$HOME/.gradle:$home/.gradle")
+  # Gradle home for every agent: a named volume (the image makes its mount point agent-owned). The dependencies
+  # of the host are a read-only cache, so they are not downloaded again. The proxy config is generated in the
+  # container (gradle-env.sh).
+  args+=(-v "$gradle_volume:$home/.gradle")
+  if [ -d "$HOME/.gradle/caches/modules-2" ]; then
+    args+=(-v "$HOME/.gradle/caches/modules-2:/opt/gradle-ro-dep-cache/modules-2:ro" -e GRADLE_RO_DEP_CACHE=/opt/gradle-ro-dep-cache)
+  fi
   "${agent}_args"
   proxy_args
   github_git_args

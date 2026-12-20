@@ -30,7 +30,7 @@ experimental-features = nix-command flakes
 ### agent-base docker image
 
 `docker/agent-base` builds a docker image with `pi` and its home-manager config
-(`modules/home/pi-coding-agent`, Bedrock settings, skills, pi packages pre-installed)
+(`modules/home/pi-coding-agent`, Bedrock settings, skills, pinned pi packages)
 plus `claude`. Nix runs inside `docker build`, so no Linux builder is needed on
 the host. The `agent-container` wrapper (`packages/agent-container`) comes with
 the pi module (host only).
@@ -41,8 +41,7 @@ the pi module (host only).
   Built and fetched nix paths persist in a docker build cache mount. It is a
   signed local binary cache (see `docker/agent-base/build-root.sh`), so rebuilds
   do not fetch or compile again. Clear it via `agent-container prune-cache`.
-  The pi extensions layer is kept from the current image (label `pi-extensions-build-id`);
-  `agent-container build --update-extensions` fetches their latest versions.
+  The pi extensions are pinned and built by nix, see [Pi extensions of the container](#pi-extensions-of-the-container).
   If the build times out or runs out of disk space, the docker VM is too small.
   Give it more resources, e.g. `colima stop && colima start --cpu 8 --memory 16 --disk 100`
   (colima can only grow the disk, not shrink it).
@@ -58,8 +57,13 @@ the pi module (host only).
   Git over https authenticates via `gh auth git-credential`. An HTTP(S) proxy of the host
   (`$AGENT_CONTAINER_PROXY`, `host:port`, default `127.0.0.1:8888` if it
   listens, empty: none) is passed in, a loopback host via `host.docker.internal`.
-  `~/.gradle` is mounted for every agent.
-  * `pi` also mounts `~/.pi/agent/{sessions,auth.json,trust.json,skills,pi-subagents,caveman.json,mcp.json,mcp-auth.json}`.
+  The named Docker volume `agent-base-gradle` is the Gradle home of every agent; the host `~/.gradle` is not
+  mounted (host Gradle runs its `init.d` scripts and reads its `gradle.properties`). The host
+  `~/.gradle/caches/modules-2` is mounted read-only as `GRADLE_RO_DEP_CACHE`, so known dependencies are not
+  downloaded again. The proxy goes to a generated `~/.gradle/gradle.properties` (`docker/agent-base/gradle-env.sh`),
+  as Gradle ignores `HTTPS_PROXY`.
+  * `pi` also mounts `~/.pi/agent/{sessions,auth.json,trust.json,skills,caveman.json,mcp.json,mcp-auth.json}`;
+    `trust.json`, `mcp.json` and `skills` read-only (host pi executes from them).
   * `claude` runs via Bedrock (`CLAUDE_CODE_USE_BEDROCK=1`, `ANTHROPIC_*MODEL`
     forwarded). It mounts only `~/.claude/projects`, so `claude --resume` finds
     earlier sessions. A minimal `~/.claude.json` (theme `auto`, onboarding done,
@@ -74,3 +78,19 @@ Derived (project) images: `FROM agent-base:latest`, switch to `USER root` to bui
 dev dependencies with nix (`nix-command flakes` enabled), put them on `PATH`,
 then switch back to `USER agent`. The entrypoint
 (`/opt/agent-base/entrypoint`) loads the session variables and the CA.
+
+#### Pi extensions of the container
+
+The pi extensions run inside the agent process, which holds the credentials of the container. In the container
+(`my.pi-coding-agent.inContainer`) every extension is therefore pinned and has an integrity hash
+(`modules/home/pi-coding-agent/pi-extensions`):
+
+* npm packages: `package.json` (exact versions) and `package-lock.json` (integrity hash of every tarball,
+  dependencies included). Nix builds them, and their install scripts run in the nix sandbox.
+* Themes: `themes.json` (commit and hash).
+
+`pi-subagents` is left out for now. On the host, pi installs and updates its packages itself.
+
+To update, run `nix run .#update-pi-extensions` (all packages and the themes). For one package only, run
+`nix run .#update-pi-extensions -- pi-lens@4.7.0`; the themes stay. Review the diff of the lock file and the
+upstream changes like a dependency update, commit, and rebuild the image with `agent-container build`.

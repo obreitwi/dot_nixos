@@ -341,13 +341,16 @@
 
     packages.${darwin} = {
       nvim = (perSystem darwin).nvim "generic-darwin";
+      update-pi-extensions = (import ./modules/home/pi-coding-agent/pi-extensions (perSystem darwin).pkgs).update;
     };
     packages.${linux} = {
       nvim = (perSystem linux).nvim "generic-linux";
       inherit (perSystem linux) agent-base-home;
+      update-pi-extensions = (import ./modules/home/pi-coding-agent/pi-extensions (perSystem linux).pkgs).update;
     };
     packages.aarch64-linux = {
       inherit (perSystem "aarch64-linux") agent-base-home;
+      update-pi-extensions = (import ./modules/home/pi-coding-agent/pi-extensions (perSystem "aarch64-linux").pkgs).update;
     };
 
     formatter.${linux} = (perSystem linux).pkgs.alejandra;

@@ -22,6 +22,9 @@
 
   pi-resume = pkgs.callPackage (import ./pi-resume.nix) {};
 
+  ## pinned pi extensions of the container (built by nix, see pi-extensions/default.nix)
+  pi-extensions = import ./pi-extensions pkgs;
+
   ## memelint has no LSP mode: efm-langserver turns its output into (error)
   ## diagnostics (see pi-lens/README.md). "=" applies to every languageId;
   ## memelint itself decides what to lint in a file.
@@ -175,8 +178,12 @@ in {
           ## global skills from this repo (store path); ~/.pi/agent/skills stays
           ## for unmanaged skills (mounted read-only into agent-container)
           skills = ["${./skills}"];
+          ## container: pinned and built by nix (no pi-subagents for now);
+          ## host: installed and updated by pi
           packages =
-            [
+            if cfg.inContainer
+            then pi-extensions.packages
+            else [
               "git:https://github.com/hasit/pi-community-themes" # for theme
 
               "npm:@zaganjade/pi-usage" # aggregated usage
@@ -186,11 +193,7 @@ in {
 
               "npm:pi-fzfp" # fuzzy picker for files
               "npm:pi-lens" # lsp/linter integration
-            ]
-            ++ lib.optionals (!cfg.inContainer) [
               "npm:pi-sandbox" # sandbox in pi until agent safehouse certificate issues are worked out
-            ]
-            ++ [
               "npm:pi-subagents"
               "npm:pi-vim" # vim mode
               #"npm:pi-mcp-adapter" # mcp support (no provided by default)

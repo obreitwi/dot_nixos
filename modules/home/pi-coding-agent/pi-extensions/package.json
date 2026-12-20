@@ -1,0 +1,11 @@
+{
+  "name": "pi-extensions",
+  "private": true,
+  "dependencies": {
+    "@zaganjade/pi-usage": "1.9.2",
+    "pi-caveman": "1.0.12",
+    "pi-fzfp": "2.5.0",
+    "pi-lens": "4.7.0",
+    "pi-vim": "0.16.0"
+  }
+}
