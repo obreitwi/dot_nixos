@@ -60,4 +60,6 @@ in {
   my.wrepson.enable = isDesktop;
 
   my.work.enable = isWork;
+
+  my.pi-coding-agent.enable = builtins.elem hostname ["minir"];
 }

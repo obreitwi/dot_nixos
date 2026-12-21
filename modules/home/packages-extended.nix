@@ -65,6 +65,7 @@
         fixjson
 
         libreoffice
+        censor
 
         # tools
         archivemount # mount archives as loopback
@@ -97,6 +98,9 @@
         trippy # rust bases replacement for mtr
         viddy
         zoxide
+
+        # Temp
+        hermit
       ]
       ++ (
         if pkgs.stdenv.system == "x86_64-linux"

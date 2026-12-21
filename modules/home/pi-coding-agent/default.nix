@@ -108,10 +108,12 @@ in {
         pi-resume
         pkgs.memelint # to ensure it is also available locally
       ]
-      ++ lib.optionals (!cfg.inContainer) [
-        pkgs.agent-safehouse
-        pkgs.agent-container
-      ]
+      ++  lib.optionals (!cfg.inContainer) ([
+          pkgs.agent-container
+        ]
+        ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
+          pkgs.agent-safehouse
+        ])
       ## the extension names of the image. agent-container skips or hides host and project extensions with these names.
       ## pi does not load the second of two extensions that register the same flag or tool.
       ++ lib.optionals cfg.inContainer [
