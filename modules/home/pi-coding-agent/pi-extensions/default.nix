@@ -23,6 +23,15 @@ pkgs: let
 
   npmPackage = name: "${npm}/node_modules/${name}";
 
+  # npm packages that are pi packages
+  npmExtensions = [
+    "@zaganjade/pi-usage" # aggregated usage
+    "pi-caveman" # caveman
+    "pi-fzfp" # fuzzy picker for files
+    "pi-lens" # lsp/linter integration
+    "pi-vim" # vim mode
+  ];
+
   update = pkgs.writeShellApplication {
     name = "update-pi-extensions";
     runtimeInputs = [pkgs.nodejs pkgs.git pkgs.jq pkgs.nix];
@@ -32,12 +41,8 @@ in {
   inherit npm themes update;
 
   # package sources of settings.json (local paths: pi neither installs nor updates them)
-  packages = [
-    "${themes}" # for theme
-    (npmPackage "@zaganjade/pi-usage") # aggregated usage
-    (npmPackage "pi-caveman") # caveman
-    (npmPackage "pi-fzfp") # fuzzy picker for files
-    (npmPackage "pi-lens") # lsp/linter integration
-    (npmPackage "pi-vim") # vim mode
-  ];
+  packages = ["${themes}"] ++ map npmPackage npmExtensions; # themes: for theme
+
+  # the extension names, as a host or project extension directory would name them (the package directory name)
+  extensionNames = map baseNameOf npmExtensions;
 }

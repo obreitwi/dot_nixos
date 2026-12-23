@@ -45,7 +45,7 @@ the pi module (host only).
   If the build times out or runs out of disk space, the docker VM is too small.
   Give it more resources, e.g. `colima stop && colima start --cpu 8 --memory 16 --disk 100`
   (colima can only grow the disk, not shrink it).
-* `agent-container pi|claude|inspect [--image IMG] [--network NET] [--mount PATH[:ro]]... [--] [args...]`:
+* `agent-container pi|claude|inspect [--image IMG] [--network NET] [--mount PATH[:ro]]... [--no-host-extensions] [--] [args...]`:
   run the agent (`inspect`: bash) in the current directory. The directory is mounted at the same
   path as on the host, the CA read-only. The git common dir of a worktree and the
   target of a symlinked `.pi/mcp.json` are mounted at the same path as well. Each `--mount` adds another path at the
@@ -63,7 +63,8 @@ the pi module (host only).
   downloaded again. The proxy goes to a generated `~/.gradle/gradle.properties` (`docker/agent-base/gradle-env.sh`),
   as Gradle ignores `HTTPS_PROXY`.
   * `pi` also mounts `~/.pi/agent/{sessions,auth.json,trust.json,skills,caveman.json,mcp.json,mcp-auth.json}`;
-    `trust.json`, `mcp.json` and `skills` read-only (host pi executes from them).
+    `trust.json`, `mcp.json` and `skills` read-only (host pi executes from them). It also mounts the
+    [host pi extensions](#host-pi-extensions) (`inspect` as well).
   * `claude` runs via Bedrock (`CLAUDE_CODE_USE_BEDROCK=1`, `ANTHROPIC_*MODEL`
     forwarded). It mounts only `~/.claude/projects`, so `claude --resume` finds
     earlier sessions. A minimal `~/.claude.json` (theme `auto`, onboarding done,
@@ -78,6 +79,25 @@ Derived (project) images: `FROM agent-base:latest`, switch to `USER root` to bui
 dev dependencies with nix (`nix-command flakes` enabled), put them on `PATH`,
 then switch back to `USER agent`. The entrypoint
 (`/opt/agent-base/entrypoint`) loads the session variables and the CA.
+
+#### Host pi extensions
+
+Each entry of `~/.pi/agent/extensions` (a directory, or a `.ts`/`.js` file) is mounted read-only, one mount per entry,
+at `/home/agent/.pi/agent/extensions/`. Symlinks are resolved. Other files are skipped.
+
+If two extensions register the same flag or tool, pi does not load the second one. It reports an error, e.g.
+`Flag "--auto-exit" conflicts with …`. Therefore extensions are compared by name (the directory name, or the file
+name without `.ts`/`.js`), and the first one wins:
+
+1. the image: the pinned packages (e.g. `pi-lens`) and the extensions of this repo (`auto-exit`). The list is in the
+   image (`~/.nix-profile/share/pi-extension-names`).
+2. the project: `.pi/extensions` of the current directory. A directory with the name of an image extension is hidden
+   by an empty tmpfs mount (one line on stderr names them). A file cannot be hidden (warning).
+3. the host: an entry with a name that is already taken is not mounted (warning).
+
+**Security:** the host extensions are not pinned (unlike the image's). They run in the container next to the AWS and
+GitHub credentials. Use `--no-host-extensions` if you do not trust them. Extensions with native macOS binaries may
+fail to load in Linux; pi then logs a load error and starts.
 
 #### Pi extensions of the container
 

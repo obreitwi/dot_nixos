@@ -16,7 +16,7 @@ usage() {
 Usage:
   agent-container build [--uid N] [--gid N] [docker-build-args...]
   agent-container pi|claude|inspect [--image IMG] [--network NET]
-                            [--mount PATH[:ro]]... [--] [args...]
+                            [--mount PATH[:ro]]... [--no-host-extensions] [--] [args...]
   agent-container prune-cache [docker-buildx-prune-args...]
   agent-container -h|--help
 
@@ -26,7 +26,11 @@ Commands:
                       docker VM more resources, e.g. colima stop &&
                       colima start --cpu 8 --memory 16 --disk 100.
   pi                  Run pi in the current directory (mounted at the same path),
-                      with ~/.pi/agent state mounted.
+                      with ~/.pi/agent state mounted. The host extensions of
+                      ~/.pi/agent/extensions are mounted read-only, except
+                      those with the name of an extension in the container
+                      (warning). The image's extensions hide those of the same
+                      name in .pi/extensions.
   claude              Run claude (via Bedrock) in the current directory; only
                       AWS credentials, the CA, GitHub token and git author
                       are passed in, and ~/.claude/projects (sessions) mounted.
@@ -48,6 +52,8 @@ Run options:
   --mount PATH[:ro]   Also mount PATH at the same path (read-only with :ro);
                       repeatable. The current directory is always mounted,
                       and the git common dir of a worktree as well.
+  --no-host-extensions
+                      Do not mount the host pi extensions (pi, inspect)
   --                  Pass all remaining arguments to the agent (or bash)
 
 Environment:
@@ -223,6 +229,82 @@ pi_args() {
   done
 }
 
+# a quoted field of a --mount value (CSV): commas and quotes in paths
+csv_field() {
+  printf '"%s"' "${1//\"/\"\"}"
+}
+
+# names of the pi extensions of the image (my.pi-coding-agent.inContainer), one per line
+image_extension_names() {
+  local image="$1"
+  if ! docker run --rm --entrypoint cat "$image" "$home/.nix-profile/share/pi-extension-names" 2>/dev/null; then
+    # without the image, the docker run of the agent reports the error
+    if docker image inspect "$image" >/dev/null 2>&1; then
+      echo "agent-container: $image has no list of its pi extensions, so host and project extensions may conflict;" \
+        "rebuild it with 'agent-container build'" >&2
+    fi
+  fi
+}
+
+# the name of a pi extension entry: a directory, or a .ts/.js file without its extension; fails for other entries
+extension_name() {
+  local name="${1##*/}"
+  case "$name" in
+    .*) return 1 ;;
+  esac
+  if [ -d "$1" ]; then
+    echo "$name"
+  elif [ -f "$1" ] && [[ "$name" == *.ts || "$name" == *.js ]]; then
+    echo "${name%.*}"
+  else
+    return 1
+  fi
+}
+
+# pi extensions by name, first wins: the image (pinned), the project ($PWD/.pi/extensions), the host
+# (~/.pi/agent/extensions). pi does not load the second of two extensions that register the same flag or tool.
+extension_args() {
+  local image="$1" host="$2" name entry
+  local -A taken=()
+  while IFS= read -r name; do
+    [ -z "$name" ] || taken[$name]=1
+  done < <(image_extension_names "$image")
+
+  # The $PWD mount cannot exclude a subpath: an empty tmpfs hides a project directory, which pi then skips.
+  local hidden=()
+  for entry in "$PWD/.pi/extensions"/*; do
+    name="$(extension_name "$entry")" || continue
+    if [ -z "${taken[$name]+x}" ]; then
+      taken[$name]=1
+    elif [ -d "$entry" ]; then
+      args+=(--mount "type=tmpfs,$(csv_field "destination=$entry")")
+      hidden+=("$name")
+    else
+      echo "agent-container: project pi extension $entry conflicts with the image's $name (a file, cannot be hidden)" >&2
+    fi
+  done
+  if [ ${#hidden[@]} -gt 0 ]; then
+    echo "agent-container: the image's pi extensions $(IFS=,; echo "${hidden[*]}") replace those in .pi/extensions" >&2
+  fi
+
+  [ "$host" = 1 ] || return 0
+  # read-only, one mount per entry: the container cannot change the code that host pi runs
+  for entry in "$pi_dir/extensions"/*; do
+    if [ -L "$entry" ] && [ ! -e "$entry" ]; then
+      echo "agent-container: host pi extension ~/.pi/agent/extensions/${entry##*/} not mounted: dangling symlink" >&2
+      continue
+    fi
+    name="$(extension_name "$entry")" || continue
+    if [ -n "${taken[$name]+x}" ]; then
+      echo "agent-container: host pi extension ~/.pi/agent/extensions/${entry##*/} not mounted: the container has $name" >&2
+      continue
+    fi
+    taken[$name]=1
+    # resolved: a symlink (e.g. into a dev checkout) points outside the mounts. --mount, not -v: paths may contain ':'
+    args+=(--mount "type=bind,$(csv_field "source=$(readlink -f "$entry")"),$(csv_field "target=$home/.pi/agent/extensions/${entry##*/}"),readonly")
+  done
+}
+
 claude_args() {
   # Session transcripts (keyed by the working directory, which is the same path on the
   # host) live on the host, so a later run can resume them (claude --resume).
@@ -262,11 +344,13 @@ cmd_run() {
   shift
   local image="agent-base:latest"
   local network=()
+  local host_extensions=1
   while [ $# -gt 0 ]; do
     case "$1" in
       --image) image="$2"; shift 2 ;;
       --network) network=(--network "$2"); shift 2 ;;
       --mount) mount_args "$2"; shift 2 ;;
+      --no-host-extensions) host_extensions=0; shift ;;
       -h | --help) usage; exit 0 ;;
       --) shift; break ;;
       *) break ;;
@@ -303,6 +387,9 @@ cmd_run() {
     args+=(-v "$HOME/.gradle/caches/modules-2:/opt/gradle-ro-dep-cache/modules-2:ro" -e GRADLE_RO_DEP_CACHE=/opt/gradle-ro-dep-cache)
   fi
   "${agent}_args"
+  if [ "$agent" != claude ]; then
+    extension_args "$image" "$host_extensions"
+  fi
   proxy_args
   github_git_args
 

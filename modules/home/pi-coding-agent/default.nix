@@ -25,6 +25,10 @@
   ## pinned pi extensions of the container (built by nix, see pi-extensions/default.nix)
   pi-extensions = import ./pi-extensions pkgs;
 
+  ## global pi extensions of this repo (auto-discovered in ~/.pi/agent/extensions/*/index.ts);
+  ## tests: node --test modules/home/pi-coding-agent/extensions/auto-exit/*.test.mjs
+  localExtensions = ["auto-exit"];
+
   ## memelint has no LSP mode: efm-langserver turns its output into (error)
   ## diagnostics (see pi-lens/README.md). "=" applies to every languageId;
   ## memelint itself decides what to lint in a file.
@@ -107,23 +111,33 @@ in {
       ++ lib.optionals (!cfg.inContainer) [
         pkgs.agent-safehouse
         pkgs.agent-container
+      ]
+      ## the extension names of the image. agent-container skips or hides host and project extensions with these names.
+      ## pi does not load the second of two extensions that register the same flag or tool.
+      ++ lib.optionals cfg.inContainer [
+        (pkgs.writeTextDir "share/pi-extension-names"
+          (lib.concatLines (pi-extensions.extensionNames ++ localExtensions)))
       ];
 
-    ## global pi extensions (auto-discovered in ~/.pi/agent/extensions/*/index.ts);
-    ## tests: node --test modules/home/pi-coding-agent/extensions/auto-exit/*.test.mjs
-    home.file.".pi/agent/extensions/auto-exit".source = ./extensions/auto-exit;
-
-    ## pi-lens global config (replaces a hand-written ~/.pi-lens/config.json)
-    home.file.".pi-lens/config.json".source = (pkgs.formats.json {}).generate "pi-lens-config.json" {
-      format.enabled = false;
-      lsp.serverOverrides.marksman.command = ["${marksman-memelint}/bin/marksman-memelint"];
-      lsp.servers.memelint = {
-        name = "memelint";
-        extensions = memelintExtensions;
-        command = "${pkgs.efm-langserver}/bin/efm-langserver";
-        args = ["-c" "${efmMemelintConfig}"];
+    home.file =
+      lib.listToAttrs (map (name: {
+          name = ".pi/agent/extensions/${name}";
+          value.source = ./extensions + "/${name}";
+        })
+        localExtensions)
+      // {
+        ## pi-lens global config (replaces a hand-written ~/.pi-lens/config.json)
+        ".pi-lens/config.json".source = (pkgs.formats.json {}).generate "pi-lens-config.json" {
+          format.enabled = false;
+          lsp.serverOverrides.marksman.command = ["${marksman-memelint}/bin/marksman-memelint"];
+          lsp.servers.memelint = {
+            name = "memelint";
+            extensions = memelintExtensions;
+            command = "${pkgs.efm-langserver}/bin/efm-langserver";
+            args = ["-c" "${efmMemelintConfig}"];
+          };
+        };
       };
-    };
 
     programs.pi-coding-agent = {
       enable = true;
