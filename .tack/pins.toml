@@ -12,6 +12,7 @@
 # opt out per-input with exclude_follow
 [all_follow]
 nixpkgs = "nixpkgs"
+base16 = "base16"
 # nixpkgs = ["nixpkgs-stable", "nixpkgs-unstable"]
 
 # inputs.<name> fields
@@ -87,3 +88,8 @@ url = "github:obreitwi/rev-cli-rs"
 
 [inputs.blobdrop]
 url = "github:vimpostor/blobdrop"
+
+# drop once tack supports implicitly declared flake inputs
+[inputs.base16]
+url = "github:SenchoPens/base16.nix"
+patches = ["patches/base16/base16-nixpkgs.patch"]

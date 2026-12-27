@@ -8,6 +8,14 @@
 
   traceRequestsWithLua = false;
 
+  commonProxyConfig = ''
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Server $hostname;
+  '';
+
   nginxDefault = domain:
     {
       extraConfig =
@@ -209,6 +217,8 @@ in {
           default upgrade;
           ''' close;
         }
+
+        resolver 127.0.0.1 valid=30s;
       ''
       + optionalString traceRequestsWithLua ''
         lua_package_path "${resty}/lib/lua/5.1/?.lua;${lrucache}/lib/lua/5.1/?.lua;${luaJson}/?.lua;;";
@@ -224,24 +234,29 @@ in {
           locations."/" = {
             # sets host to $host, but we want $proxy_host -> disable
             # proxyPass = "https://grocy.nas.zqnr.de";
-            extraConfig = ''
-              proxy_pass https://grocy.nas.zqnr.de;
+            extraConfig =
+              commonProxyConfig
+              + ''
+                set $grocy grocy.nas.zqnr.de;
 
-              proxy_set_header Host grocy.nas.zqnr.de;
-              proxy_redirect default;
+                proxy_pass https://$grocy;
 
-              proxy_ssl_server_name on;
-              proxy_ssl_session_reuse on;
+                proxy_set_header Host $host;
 
-              proxy_pass_header Authorization;
+                proxy_redirect default;
 
-              proxy_headers_hash_bucket_size 128;
+                proxy_ssl_server_name on;
+                proxy_ssl_session_reuse on;
 
-              # prevent compression to allow rewriting
-              proxy_set_header Accept-Encoding "";
+                proxy_pass_header Authorization;
 
-              subs_filter https://grocy.nas.zqnr.de/ https://grocy.zqnr.de/;
-            '';
+                proxy_headers_hash_bucket_size 128;
+
+                # prevent compression to allow rewriting
+                proxy_set_header Accept-Encoding "";
+
+                subs_filter https://grocy.nas.zqnr.de/ https://grocy.zqnr.de/;
+              '';
           };
         }
       ];
@@ -250,21 +265,23 @@ in {
         (myUtils.nginxACME "zqnr.de")
         {
           locations."/" = {
-            extraConfig = ''
-              proxy_pass http://127.0.0.1:8222;
+            extraConfig =
+              commonProxyConfig
+              + ''
+                proxy_pass http://127.0.0.1:8222;
 
-              proxy_set_header Host $host;
-              proxy_set_header X-Real-IP $remote_addr;
-              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-              proxy_set_header X-Forwarded-Proto $scheme;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
 
-              # allow large attachment uploads
-              client_max_body_size 128M;
+                # allow large attachment uploads
+                client_max_body_size 128M;
 
-              # WebSocket support (notifications)
-              proxy_set_header Upgrade $http_upgrade;
-              proxy_set_header Connection $connection_upgrade;
-            '';
+                # WebSocket support (notifications)
+                proxy_set_header Upgrade $http_upgrade;
+                proxy_set_header Connection $connection_upgrade;
+              '';
           };
         }
       ];

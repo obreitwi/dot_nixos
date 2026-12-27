@@ -149,7 +149,9 @@
         extraSpecialArgs = {hostname = null;} // specialArgs // (import ./modules/nixvim/utils.nix);
       };
 
-      hm-nixvim = {module ? null}: {
+      hm-nixvim = {
+        module ? null,
+      }: {
         pkgs,
         hostname,
         ...
