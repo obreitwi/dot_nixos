@@ -1,0 +1,14 @@
+diff --git a/pkgs/by-name/is/isd/package.nix b/pkgs/by-name/is/isd/package.nix
+index ec0491bb0af477..68ef6e580fbf8d 100644
+--- a/pkgs/by-name/is/isd/package.nix
++++ b/pkgs/by-name/is/isd/package.nix
+@@ -10,6 +10,9 @@ python3Packages.buildPythonApplication (finalAttrs: {
+   version = "0.6.3";
+   pyproject = true;
+ 
++  # Python project is called isd-tui
++  dontCheckPythonMetadata = true;
++
+   src = fetchFromGitHub {
+     owner = "kainctl";
+     repo = "isd";

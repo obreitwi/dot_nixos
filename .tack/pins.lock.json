@@ -13,7 +13,7 @@
     "nix-index-database": "github:nix-community/nix-index-database",
     "nixGL": "github:nix-community/nixGL",
     "nixpkgs": "github:NixOS/nixpkgs/nixos-unstable",
-    "nixpkgs-stable": "github:NixOS/nixpkgs/nixos-25.11",
+    "nixpkgs-stable": "github:NixOS/nixpkgs/nixos-26.05",
     "nixvim": "github:nix-community/nixvim/main",
     "pydemx": "github:obreitwi/pydemx",
     "revcli": "github:obreitwi/rev-cli-rs",
@@ -63,9 +63,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "home-manager",
-    "rev": "1292bd7ad19090ec8257dbbc5ad5eda19e065f0a",
-    "narHash": "sha256-DVhh6FBWhNCP/NzgtHKktI8FXm163JDjpX1DCwShFcg=",
-    "lastModified": 1797815796,
+    "rev": "e05b268846553278ff4a10ab21686c80ccd9547a",
+    "narHash": "sha256-ch9pyThdDWHOs9VjXe6V+c+N6cGraKo5vWpSzxM32To=",
+    "lastModified": 1798366254,
     "public": true
   },
   "lanzaboote": {
@@ -104,9 +104,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nix-index-database",
-    "rev": "4894db370ace3c3b695b176365a012301beff053",
-    "narHash": "sha256-Bv8nKtl0ILD7Eat593E3jH4DOqHkiimDMb+G9YbQN5A=",
-    "lastModified": 1797756384,
+    "rev": "ba314c10f17fbbf1c07e3138c057b65af9d373cb",
+    "narHash": "sha256-m4/Px/hEb88eB3JI6fzZzzCkZIYVeFSjzyUIBO4HjLU=",
+    "lastModified": 1798363846,
     "public": true
   },
   "nixGL": {
@@ -121,13 +121,13 @@
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
-    "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
-    "lastModified": 1797460341,
+    "rev": "08188e72276848880a783b2a36619fe3766f3173",
+    "narHash": "sha256-RyqXT19cGiIB62mtaHsO+FqelbvC+LbF0q211xQyCxY=",
+    "lastModified": 1798271609,
     "patched": {
-      "path": "/nix/store/pixg7psda5j6fjsrgd58798m9m64pshy-source",
-      "narHash": "sha256-Fl/Ab9NXHJeji24EcnzVOuxqTp1LGoBLzxUiLp539cM=",
-      "lastModified": 1797460341,
+      "path": "/nix/store/dimmgq5v958mibrqaxsq5d1l64af6wam-source",
+      "narHash": "sha256-9dZHLOsvaEmRc4PKgONP8OhD5vdm37vKx4PKIK03gPk=",
+      "lastModified": 1798271609,
       "patches": [
         {
           "source": "https://github.com/NixOS/nixpkgs/pull/563086.patch",
@@ -135,26 +135,48 @@
           "file": "patches/nixpkgs/pr-563086.patch",
           "sha256": "24cdfec4fb15b7c95ec4edc5ea857cc96e6c94a1a147dd587d98b9f8fe6944aa",
           "head": "c4c75fe777bba69220e0b1cfd94a9d4d40bb62a7"
+        },
+        {
+          "source": "https://github.com/NixOS/nixpkgs/pull/607770.patch",
+          "url": "https://github.com/NixOS/nixpkgs/pull/607770.patch",
+          "file": "patches/nixpkgs/pr-607770.patch",
+          "sha256": "26bfbb9144a5c78f0cc76875e0fadeabf53248a330077b3659393d8b64424557",
+          "head": "5475e1197043bd3e55bd6624e43889efd339c8fe"
+        },
+        {
+          "source": "https://github.com/NixOS/nixpkgs/pull/607351.patch",
+          "url": "https://github.com/NixOS/nixpkgs/pull/607351.patch",
+          "file": "patches/nixpkgs/pr-607351.patch",
+          "sha256": "2e4dd0c55e7b377efe66bb97c5092b2b7c19545b8f18f5b5b1b173f368244862",
+          "head": "2d99f4ac1977501c3716257bd6bad0cc69f02abb"
+        },
+        {
+          "source": "https://github.com/NixOS/nixpkgs/pull/607607.patch",
+          "url": "https://github.com/NixOS/nixpkgs/pull/607607.patch",
+          "file": "patches/nixpkgs/pr-607607.patch",
+          "sha256": "0193af000fa9f59e914b192f4579f6c3f86559c3945a655b768187734a77716f",
+          "head": "269d1c39de16af0603baae3c5d415ec93883a1c3"
         }
       ],
-      "diff": "46e46f376cdfcf6ef1b9b803e54e0043b3b79a29e2e16fa35a06e35a2c6cea79"
+      "diff": "70dedad76ef76755b9a6b0cbc250b62a83a16c8f98f7e686868e57d79506c297"
     }
   },
   "nixpkgs-stable": {
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "b6018f87da91d19d0ab4cf979885689b469cdd41",
-    "narHash": "sha256-twXPFqFsrrY5r28Zh7Homgcp2gUMBgQ6WDS98Q/3xFI=",
-    "lastModified": 1782847189
+    "rev": "90465a9eff07498f9617c2a97f2a048a421ea0e7",
+    "narHash": "sha256-A6OQcR0uixYqRPYj4NhukmyBaryzfQWWkq9LRHEUMyI=",
+    "lastModified": 1798067562,
+    "public": true
   },
   "nixvim": {
     "type": "github",
     "owner": "nix-community",
     "repo": "nixvim",
-    "rev": "7a670a66c735f4d27b61975625582d535ae85644",
-    "narHash": "sha256-x3cu6AZKei3BG8NfQTQ0jX06tDyxgHGB1hl9WzNx1ug=",
-    "lastModified": 1796767873,
+    "rev": "073d2ee99c5de9550b2b9ee597abf9dd7eadefca",
+    "narHash": "sha256-sEwuYSlubCO4eXdYEY+uysM3dIaKHN8bCd1wSF6P1SM=",
+    "lastModified": 1798047562,
     "public": true
   },
   "pydemx": {
@@ -169,17 +191,17 @@
     "type": "github",
     "owner": "obreitwi",
     "repo": "rev-cli-rs",
-    "rev": "5f99f4a19cd7c649ae03a0ae5c85c1ab02184df8",
-    "narHash": "sha256-p9bxbFEj5eSXvWzGwZ41Ppq3QNwHFnji4Rv+xFiX+Rw=",
-    "lastModified": 1797517634
+    "rev": "b8159c84c1dc348cdc82d47caae09ad72573c175",
+    "narHash": "sha256-heY+QwNnvrT76BCpp86Q+LCywuEFYs0QsENc2tVLn0E=",
+    "lastModified": 1797937577
   },
   "stylix": {
     "type": "github",
     "owner": "danth",
     "repo": "stylix",
-    "rev": "e58bc9045048a20e8e69198b698924c3eac045e5",
-    "narHash": "sha256-36R2EmHGmBeV716Au00MlA5Jwnf3nPrmLb2u4BNghdQ=",
-    "lastModified": 1796772142,
+    "rev": "f65f62832a895a0c7afa81181a163d285aaf3e0f",
+    "narHash": "sha256-j/0VCMiaN/01tORrX7CgsgxLvVM01P1Xoo53jpFWpKg=",
+    "lastModified": 1798307603,
     "public": true
   }
 }

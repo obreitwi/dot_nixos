@@ -28,11 +28,14 @@ nixpkgs = "nixpkgs"
 [inputs.nixpkgs]
 url = "github:NixOS/nixpkgs/nixos-unstable"
 patches = [
-	"https://github.com/NixOS/nixpkgs/pull/563086.patch"
+	"https://github.com/NixOS/nixpkgs/pull/563086.patch",
+	"https://github.com/NixOS/nixpkgs/pull/607770.patch", # gifski fix
+	"https://github.com/NixOS/nixpkgs/pull/607351.patch", # isd fix
+	"https://github.com/NixOS/nixpkgs/pull/607607.patch" # television fix
 ]
 
 [inputs.nixpkgs-stable]
-url = "github:NixOS/nixpkgs/nixos-25.11"
+url = "github:NixOS/nixpkgs/nixos-26.05"
 
 [inputs.nixGL]
 url = "github:nix-community/nixGL"

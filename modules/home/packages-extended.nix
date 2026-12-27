@@ -65,7 +65,7 @@
         fixjson
 
         libreoffice
-        censor
+        pkgs.stable.censor # build problems with mupdf
 
         # tools
         archivemount # mount archives as loopback
