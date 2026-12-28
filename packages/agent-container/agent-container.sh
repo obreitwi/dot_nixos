@@ -6,6 +6,7 @@ shopt -s inherit_errexit
 
 flake_dir="${NH_FLAKE:-$HOME/git/dot_nixos}"
 ca_file="${AGENT_CONTAINER_CA:-$HOME/.local/share/certs/zscaler.cer}"
+claude_token_file="$HOME/.config/agent-container/claude-oauth-token"
 pi_dir="$HOME/.pi/agent"
 home=/home/agent
 # Gradle home of the container: never the host's ~/.gradle (host Gradle runs its init.d scripts and reads its properties)
@@ -31,9 +32,11 @@ Commands:
                       those with the name of an extension in the container
                       (warning). The image's extensions hide those of the same
                       name in .pi/extensions.
-  claude              Run claude (via Bedrock) in the current directory; only
-                      AWS credentials, the CA, GitHub token and git author
-                      are passed in, and ~/.claude/projects (sessions) mounted.
+  claude              Run claude in the current directory, with an Anthropic
+                      subscription or via Bedrock (see Claude login). Only the
+                      Claude token, AWS credentials, the CA, GitHub token and
+                      git author are passed in, and ~/.claude/projects
+                      (sessions) mounted.
   (all agents)        The named volume $gradle_volume is the Gradle home;
                       the host ~/.gradle/caches/modules-2 is mounted read-only
                       as dependency cache (GRADLE_RO_DEP_CACHE).
@@ -55,6 +58,15 @@ Run options:
   --no-host-extensions
                       Do not mount the host pi extensions (pi, inspect)
   --                  Pass all remaining arguments to the agent (or bash)
+
+Claude login (first match wins):
+  1. CLAUDE_CODE_USE_BEDROCK=1: Bedrock
+  2. CLAUDE_CODE_OAUTH_TOKEN, else the file
+     $claude_token_file:
+     Anthropic subscription. Run 'claude-setup-token' once on the host to
+     create the token (valid for one year) and save it in that file. The
+     login of the host claude is not used.
+  3. AWS_PROFILE, AWS_ACCESS_KEY_ID or AWS_BEARER_TOKEN_BEDROCK: Bedrock
 
 Environment:
   NH_FLAKE            dot_nixos checkout (build context)
@@ -305,11 +317,47 @@ extension_args() {
   done
 }
 
+# Anthropic subscription or Bedrock, see "Claude login" in the usage. Fails if neither is set up.
+claude_login_args() {
+  case "${CLAUDE_CODE_USE_BEDROCK:-}" in
+    1 | true | yes | on)
+      echo "agent-container: claude uses Bedrock (CLAUDE_CODE_USE_BEDROCK)" >&2
+      args+=(-e CLAUDE_CODE_USE_BEDROCK=1)
+      return 0
+      ;;
+  esac
+
+  # A token of its own, not the host's ~/.claude/.credentials.json: the refresh token in there works only once, so
+  # host and container would log each other out (and on macOS the login is in the Keychain).
+  local source=CLAUDE_CODE_OAUTH_TOKEN
+  if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -e "$claude_token_file" ]; then
+    source="$claude_token_file"
+    CLAUDE_CODE_OAUTH_TOKEN="$(tr -d '[:space:]' <"$claude_token_file")" || die "cannot read $claude_token_file"
+    [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || die "$claude_token_file is empty (create a token with 'claude-setup-token')"
+    export CLAUDE_CODE_OAUTH_TOKEN
+  fi
+  if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+    echo "agent-container: claude uses the Anthropic subscription (token from $source)" >&2
+    forward_env CLAUDE_CODE_OAUTH_TOKEN
+    return 0
+  fi
+
+  if [ -n "${AWS_PROFILE:-}${AWS_ACCESS_KEY_ID:-}${AWS_BEARER_TOKEN_BEDROCK:-}" ]; then
+    echo "agent-container: claude uses Bedrock (AWS credentials)" >&2
+    args+=(-e CLAUDE_CODE_USE_BEDROCK=1)
+    return 0
+  fi
+
+  echo "agent-container: no login for claude. Either run 'claude-setup-token' (Anthropic subscription)" \
+    "or set AWS_PROFILE for Bedrock" >&2
+  return 1
+}
+
 claude_args() {
   # Session transcripts (keyed by the working directory, which is the same path on the
   # host) live on the host, so a later run can resume them (claude --resume).
   mkdir -p "$HOME/.claude/projects"
-  args+=(-v "$HOME/.claude/projects:$home/.claude/projects" -e CLAUDE_CODE_USE_BEDROCK=1)
+  args+=(-v "$HOME/.claude/projects:$home/.claude/projects")
   forward_env ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL \
     ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL
 }
@@ -318,6 +366,7 @@ claude_args() {
 inspect_args() {
   pi_args
   claude_args
+  claude_login_args || true # pi may still work
 }
 
 # mount a host path at the same path in the container: PATH or PATH:ro
@@ -360,6 +409,11 @@ cmd_run() {
 
   args+=(-v "$PWD:$PWD" -w "$PWD")
   args+=(--add-host host.docker.internal:host-gateway)
+  # Rootless podman (as docker) maps the host user to root in the container, so the agent could not write to the
+  # mounts. Map it to the same uid instead. The template fails with the real docker.
+  if [ "$(docker info --format '{{.Host.Security.Rootless}}' 2>/dev/null || true)" = true ]; then
+    args+=(--userns=keep-id)
+  fi
   # A worktree refers to the git dir of its main checkout by absolute path.
   local git_dir
   git_dir="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
@@ -387,6 +441,9 @@ cmd_run() {
     args+=(-v "$HOME/.gradle/caches/modules-2:/opt/gradle-ro-dep-cache/modules-2:ro" -e GRADLE_RO_DEP_CACHE=/opt/gradle-ro-dep-cache)
   fi
   "${agent}_args"
+  if [ "$agent" = claude ]; then
+    claude_login_args || exit 1
+  fi
   if [ "$agent" != claude ]; then
     extension_args "$image" "$host_extensions"
   fi
@@ -408,13 +465,13 @@ cmd_run() {
   fi
 
   local cmd="$agent"
-  [ "$agent" != inspect ] || cmd=bash
-  if [ "$agent" = claude ]; then
+  if [ "$agent" != pi ]; then
+    [ "$agent" != inspect ] || cmd=bash
     # Skip the first-run dialogs (theme, security note, trust of the mounted directory).
     # shellcheck disable=SC2016 # expanded in the container
     set -- sh -c 'jq -n --arg dir "$PWD" "{theme: \"auto\", hasCompletedOnboarding: true,
       projects: {(\$dir): {hasTrustDialogAccepted: true}}}" >"$HOME/.claude.json"
-      exec claude "$@"' claude "$@"
+      exec "$0" "$@"' "$cmd" "$@"
     cmd=""
   fi
   exec docker run --rm "${tty[@]}" "${network[@]}" "${args[@]}" "$image" ${cmd:+"$cmd"} "$@"

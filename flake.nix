@@ -25,6 +25,7 @@
 
           agent-container = prev.callPackage (import ./packages/agent-container) {};
           asfa-dev = tack.asfa.packages.${prev.stdenv.hostPlatform.system}.default;
+          claude-setup-token = prev.callPackage (import ./packages/claude-setup-token) {};
           blobdrop = tack.blobdrop.packages.${prev.stdenv.hostPlatform.system}.default;
           grpcrl = prev.callPackage (import ./packages/grpcrl) {};
           neorg-task-sync = tack.neorg-task-sync.packages.${prev.stdenv.hostPlatform.system}.default;

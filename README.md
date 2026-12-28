@@ -65,8 +65,8 @@ the pi module (host only).
   * `pi` also mounts `~/.pi/agent/{sessions,auth.json,trust.json,skills,caveman.json,mcp.json,mcp-auth.json}`;
     `trust.json`, `mcp.json` and `skills` read-only (host pi executes from them). It also mounts the
     [host pi extensions](#host-pi-extensions) (`inspect` as well).
-  * `claude` runs via Bedrock (`CLAUDE_CODE_USE_BEDROCK=1`, `ANTHROPIC_*MODEL`
-    forwarded). It mounts only `~/.claude/projects`, so `claude --resume` finds
+  * `claude` runs with an Anthropic subscription or via Bedrock, see [Claude login](#claude-login)
+    (`ANTHROPIC_*MODEL` forwarded). It mounts only `~/.claude/projects`, so `claude --resume` finds
     earlier sessions. A minimal `~/.claude.json` (theme `auto`, onboarding done,
     current directory trusted) skips the first-run dialogs.
   * `inspect` is set up as for both `pi` and `claude`.
@@ -79,6 +79,28 @@ Derived (project) images: `FROM agent-base:latest`, switch to `USER root` to bui
 dev dependencies with nix (`nix-command flakes` enabled), put them on `PATH`,
 then switch back to `USER agent`. The entrypoint
 (`/opt/agent-base/entrypoint`) loads the session variables and the CA.
+
+With rootless podman as `docker`, the wrapper adds `--userns=keep-id`, so the agent can write to the mounted
+directories. The first run after a build may take longer, as podman adapts the image to the uid mapping.
+
+#### Claude login
+
+`agent-container claude` prints which login it uses. The first match wins:
+
+1. `CLAUDE_CODE_USE_BEDROCK=1` on the host: Bedrock.
+2. `CLAUDE_CODE_OAUTH_TOKEN`, else the file `~/.config/agent-container/claude-oauth-token`: Anthropic subscription.
+3. `AWS_PROFILE`, `AWS_ACCESS_KEY_ID` or `AWS_BEARER_TOKEN_BEDROCK`: Bedrock.
+
+To use a subscription (Pro, Max, Team, Enterprise), run `claude-setup-token` (`packages/claude-setup-token`, comes with
+the pi module, host only) once on the host. It runs `claude setup-token` (opens the browser), asks for the printed token
+and saves it in the file above, readable only by you. It asks before replacing an existing token. The token is valid for
+one year; run it again to renew.
+
+The container neither reads nor changes the login of the host `claude` (`~/.claude/.credentials.json`): its refresh
+token works only once, so host and container would log each other out. The token does not support Remote Control and
+claude.ai connectors. Unset `ANTHROPIC_*MODEL` if they hold Bedrock model IDs, which fail with a subscription.
+
+**Security:** everything in the container can read the token, like the AWS and GitHub credentials.
 
 #### Host pi extensions
 

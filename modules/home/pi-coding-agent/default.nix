@@ -108,6 +108,7 @@ in {
       ]
       ++ lib.optionals (!cfg.inContainer) ([
           pkgs.agent-container
+          pkgs.claude-setup-token # subscription login for agent-container
         ]
         ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
           pkgs.agent-safehouse
