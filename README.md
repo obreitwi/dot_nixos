@@ -66,9 +66,10 @@ the pi module (host only).
     `trust.json`, `mcp.json` and `skills` read-only (host pi executes from them). It also mounts the
     [host pi extensions](#host-pi-extensions) (`inspect` as well).
   * `claude` runs with an Anthropic subscription or via Bedrock, see [Claude login](#claude-login)
-    (`ANTHROPIC_*MODEL` forwarded). It mounts only `~/.claude/projects`, so `claude --resume` finds
-    earlier sessions. A minimal `~/.claude.json` (theme `auto`, onboarding done,
-    current directory trusted) skips the first-run dialogs.
+    (`ANTHROPIC_*MODEL` forwarded). It mounts `~/.claude/projects`, so `claude --resume` finds
+    earlier sessions, and passes in the [user settings](#claude-user-settings). A minimal
+    `~/.claude.json` (theme `auto`, onboarding done, current directory trusted) skips the
+    first-run dialogs.
   * `inspect` is set up as for both `pi` and `claude`.
 
 The CA is added for nix, git, node and the JVM (a truststore with the CA via
@@ -101,6 +102,24 @@ token works only once, so host and container would log each other out. The token
 claude.ai connectors. Unset `ANTHROPIC_*MODEL` if they hold Bedrock model IDs, which fail with a subscription.
 
 **Security:** everything in the container can read the token, like the AWS and GitHub credentials.
+
+#### Claude user settings
+
+`agent-container claude` (and `inspect`) takes these from the host `~/.claude`:
+
+* `settings.json`: copied at start. Changes in the container (e.g. via `/config`) are lost on exit.
+  `CLAUDE_CODE_USE_BEDROCK` and `AWS_PROFILE` of its `env` block are dropped, as they would override the
+  [login](#claude-login).
+* `CLAUDE.md`, `keybindings.json` and the entries of `agents`, `commands`, `hooks`, `output-styles`, `rules` and
+  `skills`: mounted read-only, symlinks resolved.
+
+The pi module also installs this repo's skills (`modules/home/pi-coding-agent/skills`) into
+`~/.claude/skills`, on the host and in the image. In the container, the image's skills win over host and project skills
+of the same name.
+
+Not passed in: plugins, and `~/.claude.json` (user-scope MCP servers, login state). Commands in `settings.json` (hooks,
+status line) only work if their programs and paths exist in the container. Its `env` values, including secrets, are
+readable in the container.
 
 #### Host pi extensions
 

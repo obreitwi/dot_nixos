@@ -27,6 +27,9 @@
   ## tests: node --test modules/home/pi-coding-agent/extensions/auto-exit/*.test.mjs
   localExtensions = ["auto-exit"];
 
+  ## the skills of this repo, for claude (pi takes the directory as a whole)
+  skillNames = builtins.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./skills));
+
   ## memelint has no LSP mode: efm-langserver turns its output into (error)
   ## diagnostics (see pi-lens/README.md). "=" applies to every languageId;
   ## memelint itself decides what to lint in a file.
@@ -118,6 +121,8 @@ in {
       ++ lib.optionals cfg.inContainer [
         (pkgs.writeTextDir "share/pi-extension-names"
           (lib.concatLines (pi-extensions.extensionNames ++ localExtensions)))
+        ## agent-container does not mount host skills with these names over those of the image
+        (pkgs.writeTextDir "share/claude-skill-names" (lib.concatLines skillNames))
       ];
 
     home.file =
@@ -126,6 +131,12 @@ in {
           value.source = ./extensions + "/${name}";
         })
         localExtensions)
+      ## one link per skill, so unmanaged skills can live next to them
+      // lib.listToAttrs (map (name: {
+          name = ".claude/skills/${name}";
+          value.source = ./skills + "/${name}";
+        })
+        skillNames)
       // {
         ## pi-lens global config (replaces a hand-written ~/.pi-lens/config.json)
         ".pi-lens/config.json".source = (pkgs.formats.json {}).generate "pi-lens-config.json" {

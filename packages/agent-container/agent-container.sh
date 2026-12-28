@@ -7,6 +7,8 @@ shopt -s inherit_errexit
 flake_dir="${NH_FLAKE:-$HOME/git/dot_nixos}"
 ca_file="${AGENT_CONTAINER_CA:-$HOME/.local/share/certs/zscaler.cer}"
 claude_token_file="$HOME/.config/agent-container/claude-oauth-token"
+# where the host's ~/.claude/settings.json is mounted, to be copied to the container's ~/.claude
+claude_settings_mount=/run/agent-container/claude-settings.json
 pi_dir="$HOME/.pi/agent"
 home=/home/agent
 # Gradle home of the container: never the host's ~/.gradle (host Gradle runs its init.d scripts and reads its properties)
@@ -34,9 +36,14 @@ Commands:
                       name in .pi/extensions.
   claude              Run claude in the current directory, with an Anthropic
                       subscription or via Bedrock (see Claude login). Only the
-                      Claude token, AWS credentials, the CA, GitHub token and
-                      git author are passed in, and ~/.claude/projects
-                      (sessions) mounted.
+                      Claude token, AWS credentials, the CA, GitHub token,
+                      git author and the user settings are passed in, and
+                      ~/.claude/projects (sessions) mounted. User settings:
+                      a copy of ~/.claude/settings.json (changes are lost on
+                      exit), and read-only CLAUDE.md, keybindings.json,
+                      agents, commands, hooks, output-styles, rules, skills.
+                      The image's skills win over host and project skills of
+                      the same name.
   (all agents)        The named volume $gradle_volume is the Gradle home;
                       the host ~/.gradle/caches/modules-2 is mounted read-only
                       as dependency cache (GRADLE_RO_DEP_CACHE).
@@ -246,10 +253,20 @@ csv_field() {
   printf '"%s"' "${1//\"/\"\"}"
 }
 
-# names of the pi extensions of the image (my.pi-coding-agent.inContainer), one per line
+# mount SRC (symlinks resolved, they may point outside the mounts) read-only at TARGET. --mount, not -v: paths may
+# contain ':'
+mount_ro() {
+  args+=(--mount "type=bind,$(csv_field "source=$(readlink -f "$1")"),$(csv_field "target=$2"),readonly")
+}
+
+# a name list of the image (my.pi-coding-agent.inContainer), one name per line
+image_names() {
+  docker run --rm --entrypoint cat "$1" "$home/.nix-profile/share/$2" 2>/dev/null
+}
+
 image_extension_names() {
   local image="$1"
-  if ! docker run --rm --entrypoint cat "$image" "$home/.nix-profile/share/pi-extension-names" 2>/dev/null; then
+  if ! image_names "$image" pi-extension-names; then
     # without the image, the docker run of the agent reports the error
     if docker image inspect "$image" >/dev/null 2>&1; then
       echo "agent-container: $image has no list of its pi extensions, so host and project extensions may conflict;" \
@@ -312,8 +329,8 @@ extension_args() {
       continue
     fi
     taken[$name]=1
-    # resolved: a symlink (e.g. into a dev checkout) points outside the mounts. --mount, not -v: paths may contain ':'
-    args+=(--mount "type=bind,$(csv_field "source=$(readlink -f "$entry")"),$(csv_field "target=$home/.pi/agent/extensions/${entry##*/}"),readonly")
+    # resolved: a symlink (e.g. into a dev checkout) points outside the mounts
+    mount_ro "$entry" "$home/.pi/agent/extensions/${entry##*/}"
   done
 }
 
@@ -353,11 +370,41 @@ claude_login_args() {
   return 1
 }
 
+# User settings of the host claude, without its login and state (~/.claude/.credentials.json, ~/.claude.json).
+claude_settings_args() {
+  local image="$1" dir="$HOME/.claude" name entry
+  local -A image_skills=()
+  # an image without the list has no skills of its own
+  while IFS= read -r name; do
+    [ -z "$name" ] || image_skills[$name]=1
+  done < <(image_names "$image" claude-skill-names)
+  # not mounted in place: claude writes its settings (e.g. /config), so cmd_run copies the file in the container
+  if [ -e "$dir/settings.json" ]; then
+    mount_ro "$dir/settings.json" "$claude_settings_mount"
+  fi
+  # read-only: host claude executes from them. One mount per entry: symlinks (e.g. of home-manager) are resolved.
+  for entry in "$dir"/{CLAUDE.md,keybindings.json,{agents,commands,hooks,output-styles,rules,skills}/*}; do
+    if [ -L "$entry" ] && [ ! -e "$entry" ]; then
+      echo "agent-container: ~/.claude/${entry#"$dir/"} not mounted: dangling symlink" >&2
+      continue
+    fi
+    [ -e "$entry" ] || continue # missing, or a pattern without match
+    # a mount would replace the image's skill. Silent for store links: the home-manager install of this repo.
+    if [[ "$entry" == "$dir"/skills/* ]] && [ -n "${image_skills[${entry##*/}]+x}" ]; then
+      [[ "$(readlink -f "$entry")" == /nix/store/* ]] ||
+        echo "agent-container: ~/.claude/skills/${entry##*/} not mounted: the image has this skill" >&2
+      continue
+    fi
+    mount_ro "$entry" "$home/.claude/${entry#"$dir/"}"
+  done
+}
+
 claude_args() {
   # Session transcripts (keyed by the working directory, which is the same path on the
   # host) live on the host, so a later run can resume them (claude --resume).
   mkdir -p "$HOME/.claude/projects"
   args+=(-v "$HOME/.claude/projects:$home/.claude/projects")
+  claude_settings_args "$1"
   forward_env ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL \
     ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL
 }
@@ -365,7 +412,7 @@ claude_args() {
 # a shell in which pi and claude both work as with their own command
 inspect_args() {
   pi_args
-  claude_args
+  claude_args "$1"
   claude_login_args || true # pi may still work
 }
 
@@ -440,7 +487,7 @@ cmd_run() {
   if [ -d "$HOME/.gradle/caches/modules-2" ]; then
     args+=(-v "$HOME/.gradle/caches/modules-2:/opt/gradle-ro-dep-cache/modules-2:ro" -e GRADLE_RO_DEP_CACHE=/opt/gradle-ro-dep-cache)
   fi
-  "${agent}_args"
+  "${agent}_args" "$image"
   if [ "$agent" = claude ]; then
     claude_login_args || exit 1
   fi
@@ -467,11 +514,16 @@ cmd_run() {
   local cmd="$agent"
   if [ "$agent" != pi ]; then
     [ "$agent" != inspect ] || cmd=bash
-    # Skip the first-run dialogs (theme, security note, trust of the mounted directory).
+    # Copy the user settings (see claude_settings_args) and skip the first-run dialogs (theme, security note,
+    # trust of the mounted directory).
     # shellcheck disable=SC2016 # expanded in the container
-    set -- sh -c 'jq -n --arg dir "$PWD" "{theme: \"auto\", hasCompletedOnboarding: true,
+    set -- sh -c 'settings="$1"; shift
+      # the env block overrides the environment: drop what would change the login (see claude_login_args)
+      [ ! -e "$settings" ] ||
+        jq "del(.env.CLAUDE_CODE_USE_BEDROCK, .env.AWS_PROFILE)" "$settings" >"$HOME/.claude/settings.json"
+      jq -n --arg dir "$PWD" "{theme: \"auto\", hasCompletedOnboarding: true,
       projects: {(\$dir): {hasTrustDialogAccepted: true}}}" >"$HOME/.claude.json"
-      exec "$0" "$@"' "$cmd" "$@"
+      exec "$0" "$@"' "$cmd" "$claude_settings_mount" "$@"
     cmd=""
   fi
   exec docker run --rm "${tty[@]}" "${network[@]}" "${args[@]}" "$image" ${cmd:+"$cmd"} "$@"
