@@ -61,5 +61,6 @@ in {
 
   my.work.enable = isWork;
 
+  my.claude.enable = builtins.elem hostname ["minir"];
   my.pi-coding-agent.enable = builtins.elem hostname ["minir"];
 }

@@ -77,9 +77,14 @@
     "type": "github",
     "owner": "obreitwi",
     "repo": "dot_zsh",
-    "rev": "e63c34799dcc7cbdf18382d0a8b8c63481a0c740",
-    "narHash": "sha256-cjSyROVRrH3BVy8GkgMHgalcWVsRiOtQn4y5dw6sKAk=",
-    "lastModified": 1796037699
+    "rev": "d3ea7a237084d025adb1a2a2703c28f266224644",
+    "narHash": "sha256-OBvcdIXZvgUbdEVu7C+LLsaRG4RlLCZnw8hZ6zidnaA=",
+    "lastModified": 1798474209,
+    "archive": {
+      "hash": "sha256-Xe7elRyRiJ6Aqzw8spM2wsY6Moz6rhY0U3rBM5TeDE8=",
+      "outHash": "sha256-shqJAddZeFreC7wmORH+grPCdMN9uKm8VXZEBh8Y0N4="
+    },
+    "public": true
   },
   "home-manager": {
     "type": "github",

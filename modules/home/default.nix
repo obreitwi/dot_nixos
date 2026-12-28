@@ -7,6 +7,7 @@
     ./atuin.nix
     ./azure.nix
     ./bat.nix
+    ./claude-code.nix
     ./disable-news.nix
     ./git
     ./gnupg.nix

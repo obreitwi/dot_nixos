@@ -20,8 +20,6 @@
 
   cfg = config.my.pi-coding-agent;
 
-  pi-resume = pkgs.callPackage (import ./pi-resume.nix) {};
-
   ## pinned pi extensions of the container (built by nix, see pi-extensions/default.nix)
   pi-extensions = import ./pi-extensions pkgs;
 
@@ -105,10 +103,10 @@ in {
   config = lib.mkIf cfg.enable {
     home.packages =
       [
-        pi-resume
         pkgs.memelint # to ensure it is also available locally
+        pkgs.socat # needed for sandbox
       ]
-      ++  lib.optionals (!cfg.inContainer) ([
+      ++ lib.optionals (!cfg.inContainer) ([
           pkgs.agent-container
         ]
         ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
