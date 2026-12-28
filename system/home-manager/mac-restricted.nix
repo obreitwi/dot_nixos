@@ -75,6 +75,8 @@ in {
     revcli.enable = lib.mkForce true;
     revcli.sync-job = false;
 
+    agent-container.enable = true;
+    claude.enable = true;
     pi-coding-agent.enable = true;
     pi-coding-agent.bedrock.enable = true;
   };
@@ -160,7 +162,6 @@ in {
 
     # claude code stuff
     pkgs.awscli2
-    pkgs.claude-code
     pkgs.claude-agent-acp
   ];
   #++ direnv.backend ++ direnv.frontend;

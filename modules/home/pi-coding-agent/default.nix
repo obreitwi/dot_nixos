@@ -4,20 +4,6 @@
   pkgs,
   ...
 }: let
-  yq-go = pkgs.symlinkJoin {
-    name = "yg-go-renamed";
-    paths = [pkgs.yq-go];
-    postBuild = ''
-      mv "$out/bin/yq" "$out/bin/yq-go"
-    '';
-  };
-
-  pi-lens-detekt = pkgs.writeShellApplication {
-    name = "detekt";
-    text = builtins.readFile ./pi-lens/detekt;
-    runtimeInputs = [pkgs.detekt];
-  };
-
   cfg = config.my.pi-coding-agent;
 
   ## pinned pi extensions of the container (built by nix, see pi-extensions/default.nix)
@@ -26,9 +12,6 @@
   ## global pi extensions of this repo (auto-discovered in ~/.pi/agent/extensions/*/index.ts);
   ## tests: node --test modules/home/pi-coding-agent/extensions/auto-exit/*.test.mjs
   localExtensions = ["auto-exit"];
-
-  ## the skills of this repo, for claude (pi takes the directory as a whole)
-  skillNames = builtins.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./skills));
 
   ## memelint has no LSP mode: efm-langserver turns its output into (error)
   ## diagnostics (see pi-lens/README.md). "=" applies to every languageId;
@@ -100,29 +83,22 @@ in {
       default = true;
       description = "Add development dependencies (jdk, gradle, …) to pi's PATH.";
     };
-    inContainer = lib.mkEnableOption "running inside the agent-base container (no host sandboxing, no agent-container wrapper)";
+    inContainer = lib.mkEnableOption "running inside the agent-base container (no host sandboxing, pinned extensions)";
   };
 
   config = lib.mkIf cfg.enable {
     home.packages =
       [
-        pkgs.memelint # to ensure it is also available locally
         pkgs.socat # needed for sandbox
       ]
-      ++ lib.optionals (!cfg.inContainer) ([
-          pkgs.agent-container
-          pkgs.claude-setup-token # subscription login for agent-container
-        ]
-        ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
-          pkgs.agent-safehouse
-        ])
+      ++ lib.optionals (!cfg.inContainer && pkgs.stdenv.hostPlatform.isDarwin) [
+        pkgs.agent-safehouse
+      ]
       ## the extension names of the image. agent-container skips or hides host and project extensions with these names.
       ## pi does not load the second of two extensions that register the same flag or tool.
       ++ lib.optionals cfg.inContainer [
         (pkgs.writeTextDir "share/pi-extension-names"
           (lib.concatLines (pi-extensions.extensionNames ++ localExtensions)))
-        ## agent-container does not mount host skills with these names over those of the image
-        (pkgs.writeTextDir "share/claude-skill-names" (lib.concatLines skillNames))
       ];
 
     home.file =
@@ -131,16 +107,12 @@ in {
           value.source = ./extensions + "/${name}";
         })
         localExtensions)
-      ## one link per skill, so unmanaged skills can live next to them
-      // lib.listToAttrs (map (name: {
-          name = ".claude/skills/${name}";
-          value.source = ./skills + "/${name}";
-        })
-        skillNames)
       // {
         ## pi-lens global config (replaces a hand-written ~/.pi-lens/config.json)
         ".pi-lens/config.json".source = (pkgs.formats.json {}).generate "pi-lens-config.json" {
           format.enabled = false;
+          ## the agent fixes only errors of its own edits (all linters; there is no setting for memelint alone)
+          contextInjection.requirePreExistingFixes = false;
           lsp.serverOverrides.marksman.command = ["${marksman-memelint}/bin/marksman-memelint"];
           lsp.servers.memelint = {
             name = "memelint";
@@ -161,49 +133,13 @@ in {
           pkgs.nodejs
           pkgs.shellcheck
         ]
-        ++ lib.optionals cfg.devPackages [
-          #pkgs.bun
-          # einzel-FID START
-          pkgs.antiword
-          pkgs.catdoc
-          pkgs.pandoc
-          # einzel-FID END
-
-          # backend START
-          pkgs.kotlin-lsp
-
-          pkgs.detekt
-          pkgs.gradle
-          pkgs.jdk
-          pkgs.kotlin
-          pi-lens-detekt
-          pkgs.maven
-          pkgs.typst
-          pkgs.typstyle
-
-          pkgs.tree-sitter
-
-          pkgs.openapi-generator-cli
-
-          pkgs.asciidoc
-          pkgs.asciidoctor
-
-          pkgs.tinymist
-
-          # dependencies
-          pkgs.python3
-          pkgs.wdiff
-          #pkgs.xidel # build issues
-
-          yq-go
-          # backend END
-        ];
+        ++ lib.optionals cfg.devPackages (import ../agent-dev-packages.nix pkgs);
       settings =
         {
           theme = "gruvbox-dark-hard";
           ## global skills from this repo (store path); ~/.pi/agent/skills stays
           ## for unmanaged skills (mounted read-only into agent-container)
-          skills = ["${./skills}"];
+          skills = ["${../agent-skills/skills}"];
           ## container: pinned and built by nix (no pi-subagents for now);
           ## host: installed and updated by pi
           packages =

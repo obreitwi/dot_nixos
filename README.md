@@ -29,11 +29,18 @@ experimental-features = nix-command flakes
 
 ### agent-base docker image
 
-`docker/agent-base` builds a docker image with `pi` and its home-manager config
-(`modules/home/pi-coding-agent`, Bedrock settings, skills, pinned pi packages)
-plus `claude`. Nix runs inside `docker build`, so no Linux builder is needed on
-the host. The `agent-container` wrapper (`packages/agent-container`) comes with
-the pi module (host only).
+`docker/agent-base` builds a docker image with the coding agents `pi` and `claude`, their home-manager config
+(`system/home-manager/agent-base.nix`) and development tools for both (`modules/home/agent-dev-packages.nix`). Nix runs
+inside `docker build`, so no Linux builder is needed on the host. The `agent-container` wrapper
+(`packages/agent-container`) comes with the module `modules/home/agent-container`:
+
+* `my.agent-container.enable`: install the wrapper.
+* `my.agent-container.pi.enable`, `my.agent-container.claude.enable`: the supported agents. The defaults are
+  `my.pi-coding-agent.enable` and `my.claude.enable`. Set them to use an agent only in the container, or only on the host.
+
+`agent-container build` puts only the supported agents into the image (flake outputs `agent-base-home`,
+`agent-base-home-pi` and `agent-base-home-claude`), and the wrapper rejects the other commands. Rebuild the image after a
+change. The image label `agent-base.agents` lists its agents.
 
 * `agent-container build`: build `agent-base:latest` for the host arch, with the uid/gid
   of the calling user. A corporate CA (`$AGENT_CONTAINER_CA`, default
@@ -70,7 +77,7 @@ the pi module (host only).
     earlier sessions, and passes in the [user settings](#claude-user-settings). A minimal
     `~/.claude.json` (theme `auto`, onboarding done, current directory trusted) skips the
     first-run dialogs.
-  * `inspect` is set up as for both `pi` and `claude`.
+  * `inspect` is set up as for every supported agent.
 
 The CA is added for nix, git, node and the JVM (a truststore with the CA via
 `JAVA_TOOL_OPTIONS` and `JAVAX_NET_SSL_TRUSTSTORE`), see `docker/agent-base/ca-env.sh`. The image runs `bash`
@@ -92,10 +99,10 @@ directories. The first run after a build may take longer, as podman adapts the i
 2. `CLAUDE_CODE_OAUTH_TOKEN`, else the file `~/.config/agent-container/claude-oauth-token`: Anthropic subscription.
 3. `AWS_PROFILE`, `AWS_ACCESS_KEY_ID` or `AWS_BEARER_TOKEN_BEDROCK`: Bedrock.
 
-To use a subscription (Pro, Max, Team, Enterprise), run `claude-setup-token` (`packages/claude-setup-token`, comes with
-the pi module, host only) once on the host. It runs `claude setup-token` (opens the browser), asks for the printed token
-and saves it in the file above, readable only by you. It asks before replacing an existing token. The token is valid for
-one year; run it again to renew.
+To use a subscription (Pro, Max, Team, Enterprise), run `claude-setup-token` once on the host. It comes with the claude
+support of `agent-container` (`packages/claude-setup-token`) and needs `claude` on the host. It runs
+`claude setup-token` (opens the browser), asks for the printed token and saves it in the file above, readable only by you.
+It asks before replacing an existing token. The token is valid for one year; run it again to renew.
 
 The container neither reads nor changes the login of the host `claude` (`~/.claude/.credentials.json`): its refresh
 token works only once, so host and container would log each other out. The token does not support Remote Control and
@@ -113,13 +120,20 @@ claude.ai connectors. Unset `ANTHROPIC_*MODEL` if they hold Bedrock model IDs, w
 * `CLAUDE.md`, `keybindings.json` and the entries of `agents`, `commands`, `hooks`, `output-styles`, `rules` and
   `skills`: mounted read-only, symlinks resolved.
 
-The pi module also installs this repo's skills (`modules/home/pi-coding-agent/skills`) into
-`~/.claude/skills`, on the host and in the image. In the container, the image's skills win over host and project skills
+If claude is enabled, this repo's skills (`modules/home/agent-skills`) and the [memelint plugin](#memelint) are installed
+into `~/.claude/skills`, on the host and in the image. In the container, the image's skills win over host and project skills
 of the same name.
 
 Not passed in: plugins, and `~/.claude.json` (user-scope MCP servers, login state). Commands in `settings.json` (hooks,
 status line) only work if their programs and paths exist in the container. Its `env` values, including secrets, are
 readable in the container.
+
+#### memelint
+
+`modules/home/memelint` installs `memelint`, a linter for Simplified Technical English, if an agent is enabled. For
+claude it also installs a plugin (`~/.claude/skills/memelint`, `my.memelint.claude.enable`). After each edit of a project
+file, its hook sends claude the findings in the new text. It does not report findings in old text. To clean up a file,
+ask for it. pi gets the findings through pi-lens (`modules/home/pi-coding-agent/pi-lens/README.md`).
 
 #### Host pi extensions
 

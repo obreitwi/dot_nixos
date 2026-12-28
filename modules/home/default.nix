@@ -4,6 +4,8 @@
 
     ./mac
 
+    ./agent-container
+    ./agent-skills
     ./atuin.nix
     ./azure.nix
     ./bat.nix
@@ -19,6 +21,7 @@
     ./lsp.nix
     ./readline.nix
     ./revcli.nix
+    ./memelint
     ./packages-core.nix
     ./packages-extended.nix
     ./packages-work.nix

@@ -1,5 +1,5 @@
 # Build the agent-base docker image (see docker/agent-base in dot_nixos) and
-# run a coding agent (pi or claude) in it.
+# run a coding agent (pi or claude) in it. default.nix sets agents=(...), the supported agents.
 
 set -Eeuo pipefail
 shopt -s inherit_errexit
@@ -23,8 +23,12 @@ Usage:
   agent-container prune-cache [docker-buildx-prune-args...]
   agent-container -h|--help
 
+Enabled agents: ${agents[*]} (home-manager: my.agent-container.{pi,claude}.enable;
+run 'agent-container build' after a change)
+
 Commands:
-  build               Build agent-base:latest from \$NH_FLAKE (now: $flake_dir).
+  build               Build agent-base:latest with the enabled agents from
+                      \$NH_FLAKE (now: $flake_dir).
                       If it times out or runs out of disk space, give the
                       docker VM more resources, e.g. colima stop &&
                       colima start --cpu 8 --memory 16 --disk 100.
@@ -47,8 +51,8 @@ Commands:
   (all agents)        The named volume $gradle_volume is the Gradle home;
                       the host ~/.gradle/caches/modules-2 is mounted read-only
                       as dependency cache (GRADLE_RO_DEP_CACHE).
-  inspect             Run bash in the current directory, set up as for pi and
-                      claude (e.g. to check the environment).
+  inspect             Run bash in the current directory, set up as for every
+                      enabled agent (e.g. to check the environment).
   prune-cache         Remove the nix build cache of the image (cache mounts;
                       the next build starts from zero). E.g. -f: no prompt.
 
@@ -99,6 +103,38 @@ die() {
   exit 1
 }
 
+# is the agent enabled in the home-manager config?
+agent_enabled() {
+  [[ " ${agents[*]} " == *" $1 "* ]]
+}
+
+# the agents in the image
+image_agents() {
+  local in_image
+  # no label: built before the label existed, with every agent. No image: docker run reports it.
+  in_image="$(docker image inspect --format '{{index .Config.Labels "agent-base.agents"}}' "$1" 2>/dev/null || true)"
+  case "$in_image" in
+    "" | "<no value>") echo "pi claude" ;;
+    *) echo "$in_image" ;;
+  esac
+}
+
+# Fail if the image was built without the agent. inspect: set up only the agents in the image.
+check_image_agents() {
+  local image="$1" command="$2" in_image agent available=()
+  in_image="$(image_agents "$image")"
+  for agent in "${agents[@]}"; do
+    if [[ " $in_image " == *" $agent "* ]]; then
+      available+=("$agent")
+    elif [ "$command" = "$agent" ]; then
+      die "$image was built without $agent (only: $in_image), rebuild it with 'agent-container build'"
+    elif [ "$command" = inspect ]; then
+      echo "agent-container: $image was built without $agent, not set up" >&2
+    fi
+  done
+  agents=("${available[@]}")
+}
+
 require_docker() {
   command -v docker >/dev/null || die "docker not found in PATH"
   docker info >/dev/null 2>&1 || die "docker daemon not reachable (is colima running?)"
@@ -140,6 +176,7 @@ cmd_build() {
   exec docker build \
     --build-arg "AGENT_UID=$uid" \
     --build-arg "AGENT_GID=$gid" \
+    --build-arg "AGENTS=${agents[*]}" \
     "${secret[@]}" \
     -t agent-base:latest \
     -f "$flake_dir/docker/agent-base/Dockerfile" \
@@ -259,7 +296,7 @@ mount_ro() {
   args+=(--mount "type=bind,$(csv_field "source=$(readlink -f "$1")"),$(csv_field "target=$2"),readonly")
 }
 
-# a name list of the image (my.pi-coding-agent.inContainer), one name per line
+# a name list of the image (pi extensions or claude skills), one name per line
 image_names() {
   docker run --rm --entrypoint cat "$1" "$home/.nix-profile/share/$2" 2>/dev/null
 }
@@ -409,11 +446,15 @@ claude_args() {
     ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL
 }
 
-# a shell in which pi and claude both work as with their own command
+# a shell in which every enabled agent works as with its own command
 inspect_args() {
-  pi_args
-  claude_args "$1"
-  claude_login_args || true # pi may still work
+  if agent_enabled pi; then
+    pi_args
+  fi
+  if agent_enabled claude; then
+    claude_args "$1"
+    claude_login_args || true # the shell and pi still work
+  fi
 }
 
 # mount a host path at the same path in the container: PATH or PATH:ro
@@ -452,7 +493,12 @@ cmd_run() {
       *) break ;;
     esac
   done
+  if [ "$agent" != inspect ] && ! agent_enabled "$agent"; then
+    die "$agent is not enabled: set my.agent-container.$agent.enable in the home-manager config," \
+      "then run 'agent-container build'"
+  fi
   require_docker
+  check_image_agents "$image" "$agent"
 
   args+=(-v "$PWD:$PWD" -w "$PWD")
   args+=(--add-host host.docker.internal:host-gateway)
@@ -491,7 +537,7 @@ cmd_run() {
   if [ "$agent" = claude ]; then
     claude_login_args || exit 1
   fi
-  if [ "$agent" != claude ]; then
+  if [ "$agent" != claude ] && agent_enabled pi; then
     extension_args "$image" "$host_extensions"
   fi
   proxy_args
@@ -512,8 +558,8 @@ cmd_run() {
   fi
 
   local cmd="$agent"
-  if [ "$agent" != pi ]; then
-    [ "$agent" != inspect ] || cmd=bash
+  [ "$agent" != inspect ] || cmd=bash
+  if [ "$agent" != pi ] && agent_enabled claude; then
     # Copy the user settings (see claude_settings_args) and skip the first-run dialogs (theme, security note,
     # trust of the mounted directory).
     # shellcheck disable=SC2016 # expanded in the container

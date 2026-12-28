@@ -85,6 +85,8 @@ Notes:
   extensions without a built-in server: `.scala`, `.sql`, `.hcl`.
 - memelint does not lint `.yaml`, `.html` or `.tf`, so they are not listed.
 - memelint cannot lint Typst (`.typ`) yet, so tinymist is not wrapped.
+- The agent must fix only findings in its own edits: `contextInjection.requirePreExistingFixes` is `false`. This applies
+  to all linters of pi-lens.
 - An existing hand-written `~/.pi-lens/config.json` must be moved away before
   the first `home-manager switch`.
 

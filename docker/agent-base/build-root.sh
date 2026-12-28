@@ -3,6 +3,16 @@
 # container, create the agent user and link its home.
 set -eu
 
+# the flake output with the home-manager config of the agents
+case "$AGENTS" in
+  "pi claude") output=agent-base-home ;;
+  pi | claude) output="agent-base-home-$AGENTS" ;;
+  *)
+    echo "build-root.sh: unknown AGENTS '$AGENTS' (expected 'pi claude', 'pi' or 'claude')" >&2
+    exit 1
+    ;;
+esac
+
 # /nix-cache is a docker build cache mount that outlives single builds: a
 # signed local binary cache, so a rebuild does not fetch or compile again.
 cache=/nix-cache
@@ -44,7 +54,7 @@ rm -rf "$tack_dir"
 nix build --print-build-logs --no-write-lock-file \
   --option extra-substituters "file://$cache" \
   --option extra-trusted-public-keys "$pub" \
-  -o /opt/agent-base/home "path:/src#packages.${system}.agent-base-home"
+  -o /opt/agent-base/home "path:/src#packages.${system}.${output}"
 
 # keep build-time paths (nixpkgs sources, toolchains) in the cache as well;
 # parallel-compression: zstd on all cores instead of one thread per path
@@ -53,7 +63,7 @@ nix copy --all --to "file://$cache?compression=zstd&parallel-compression=true&se
 if ! grep -q "^[^:]*:[^:]*:${AGENT_GID}:" /etc/group; then
   echo "agent:x:${AGENT_GID}:" >>/etc/group
 fi
-echo "agent:x:${AGENT_UID}:${AGENT_GID}:pi agent:/home/agent:/nix/var/nix/profiles/default/bin/bash" >>/etc/passwd
+echo "agent:x:${AGENT_UID}:${AGENT_GID}:coding agent:/home/agent:/nix/var/nix/profiles/default/bin/bash" >>/etc/passwd
 
 home=/home/agent
 hm="$(readlink -f /opt/agent-base/home)"

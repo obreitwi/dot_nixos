@@ -254,13 +254,26 @@
             ++ modules ++ hm-modules-default;
         };
 
-      # home-manager config baked into the agent-base docker image (see docker/agent-base)
-      agent-base-home =
+      # home-manager config baked into the agent-base docker image (see docker/agent-base), for the given agents
+      agent-base-home = agents:
         (tack.home-manager.lib.homeManagerConfiguration {
           inherit pkgs;
-          modules = [./system/home-manager/agent-base.nix];
+          modules = [
+            ./system/home-manager/agent-base.nix
+            {
+              my.pi-coding-agent.enable = builtins.elem "pi" agents;
+              my.claude.enable = builtins.elem "claude" agents;
+            }
+          ];
         })
         .activationPackage;
+
+      # one output for each set of agents, see docker/agent-base/build-root.sh
+      agent-base-homes = {
+        agent-base-home = agent-base-home ["pi" "claude"];
+        agent-base-home-pi = agent-base-home ["pi"];
+        agent-base-home-claude = agent-base-home ["claude"];
+      };
 
       hm-modules-default = [
         ./system/home-manager/non-nixos.nix
@@ -285,7 +298,7 @@
         nixOS
         nixvim'
         nixvimModule
-        agent-base-home
+        agent-base-homes
         pkgs
         ;
 
@@ -346,15 +359,17 @@
       nvim = (perSystem darwin).nvim "generic-darwin";
       update-pi-extensions = (import ./modules/home/pi-coding-agent/pi-extensions (perSystem darwin).pkgs).update;
     };
-    packages.${linux} = {
-      nvim = (perSystem linux).nvim "generic-linux";
-      inherit (perSystem linux) agent-base-home;
-      update-pi-extensions = (import ./modules/home/pi-coding-agent/pi-extensions (perSystem linux).pkgs).update;
-    };
-    packages.aarch64-linux = {
-      inherit (perSystem "aarch64-linux") agent-base-home;
-      update-pi-extensions = (import ./modules/home/pi-coding-agent/pi-extensions (perSystem "aarch64-linux").pkgs).update;
-    };
+    packages.${linux} =
+      {
+        nvim = (perSystem linux).nvim "generic-linux";
+        update-pi-extensions = (import ./modules/home/pi-coding-agent/pi-extensions (perSystem linux).pkgs).update;
+      }
+      // (perSystem linux).agent-base-homes;
+    packages.aarch64-linux =
+      {
+        update-pi-extensions = (import ./modules/home/pi-coding-agent/pi-extensions (perSystem "aarch64-linux").pkgs).update;
+      }
+      // (perSystem "aarch64-linux").agent-base-homes;
 
     formatter.${linux} = (perSystem linux).pkgs.alejandra;
     formatter.${darwin} = (perSystem linux).pkgs.alejandra;
