@@ -1,6 +1,6 @@
 # agent-base: pi coding agent with its home-manager config from this flake.
 # Build via `agent-container build` (context: root of this repository).
-FROM nixos/nix:2.35.4
+FROM docker.io/nixos/nix:2.35.4
 
 ARG AGENT_UID=501
 ARG AGENT_GID=20
