@@ -118,7 +118,24 @@ in {
     address = "fe80::1";
     interface = "enp0s31f6";
   };
-  networking.nameservers = ["8.8.8.8"];
+  networking.nameservers = ["8.8.8.8" "1.1.1.1" "1.0.0.1"];
+  # 1. Disable systemd-resolved
+  services.resolved.enable = false;
+  # 2. Enable Unbound (DNSSEC validation is enabled by default in NixOS)
+  services.unbound = {
+    enable = true;
+    settings = {
+      server = {
+        interface = ["127.0.0.1" "::1"];
+        access-control = [
+          "127.0.0.0/8 allow"
+          "::1/128 allow"
+        ];
+      };
+    };
+  };
+  # 3. Point the system to the local resolver
+  networking.resolvconf.useLocalResolver = true;
 
   my.iwd.enable = false;
 
@@ -240,16 +257,23 @@ in {
                 set $grocy grocy.nas.zqnr.de;
 
                 proxy_pass https://$grocy;
+                proxy_read_timeout 300s;
+                proxy_connect_timeout 75s;
 
-                proxy_set_header Host $host;
+                proxy_set_header Host grocy.nas.zqnr.de;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
 
-                proxy_redirect default;
+                #proxy_redirect default; # "proxy_redirect default" cannot be used with "proxy_pass" directive with variables
+                proxy_redirect https://grocy.nas.zqnr.de/ /;
 
                 proxy_ssl_server_name on;
+                proxy_ssl_name grocy.nas.zqnr.de;
                 proxy_ssl_session_reuse on;
 
                 proxy_pass_header Authorization;
-
+                proxy_headers_hash_max_size 512;
                 proxy_headers_hash_bucket_size 128;
 
                 # prevent compression to allow rewriting
