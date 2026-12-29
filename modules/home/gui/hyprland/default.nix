@@ -147,13 +147,27 @@
       hyprctl dispatch renameworkspace "$(jq -r .id <<<"''${active_workspace}")" "''${name}"
     '';
   };
+
+  hyprConfig = config.my.gui.hyprland;
 in {
-  options.my.gui.hyprland.enable = lib.mkOption {
-    default = false;
-    type = lib.types.bool;
+  options.my.gui.hyprland = {
+    enable = lib.mkOption {
+      default = false;
+      type = lib.types.bool;
+    };
+
+    timeout.lock = lib.mkOption {
+      default = 300;
+      type = lib.types.ints.unsigned;
+    };
+
+    timeout.dpms = lib.mkOption {
+      default = 600;
+      type = lib.types.ints.unsigned;
+    };
   };
 
-  config = lib.mkIf (config.my.gui.enable && config.my.gui.hyprland.enable) {
+  config = lib.mkIf (config.my.gui.enable && hyprConfig.enable) {
     targets.genericLinux.nixGL = lib.mkIf (!config.my.isNixOS) {
       packages = nixGL.packages; # you must set this or everything will be a noop
       defaultWrapper = "mesa"; # choose from nixGL options depending on GPU
@@ -232,6 +246,7 @@ in {
         margin-left = -5;
         margin-right = -5;
         margin-top = -2;
+        hyprland.
         margin-bottom = -3;
         spacing = 0;
         modules-left = [
@@ -419,15 +434,15 @@ in {
         };
 
         listener = [
-          {
-            timeout = 300;
+          (lib.mkIf (hyprConfig.timeout.lock > 0) {
+            timeout = hyprConfig.timeout.lock;
             on-timeout = "hyprlock";
-          }
-          {
-            timeout = 600;
+          })
+          (lib.mkIf (hyprConfig.timeout.dpms > 0) {
+            timeout = hyprConfig.timeout.dpms;
             on-timeout = "hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'";
             on-resume = "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'";
-          }
+          })
         ];
       };
     };

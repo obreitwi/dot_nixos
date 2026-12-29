@@ -50,6 +50,15 @@ in {
     ];
     xmobar.enable = hasXmonad;
     xmonad.enable = hasXmonad;
+
+    hyprland.timeout = {
+      lock =
+        {
+          mucku = 0;
+        }.${
+          hostname
+        } or 300;
+    };
   };
 
   my.latex.enable = builtins.elem hostname ["mucku"];
