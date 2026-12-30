@@ -4,12 +4,18 @@
   config,
   ...
 }: {
-  options.my.nixvim.lang.java = lib.mkOption {
-    default = false;
-    type = lib.types.bool;
+  options.my.nixvim.lang.java = {
+    enable = lib.mkOption {
+      default = false;
+      type = lib.types.bool;
+    };
+    disable = lib.mkOption {
+      default = false;
+      type = lib.types.bool;
+    };
   };
 
-  config = lib.mkIf (config.my.nixvim.lang.all || config.my.nixvim.lang.java) {
+  config = lib.mkIf (!config.my.nixvim.lang.java.disable && (config.my.nixvim.lang.all || config.my.nixvim.lang.java.enable)) {
     lsp.servers = {
       jdtls.enable = true;
     };

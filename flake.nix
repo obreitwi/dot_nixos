@@ -327,6 +327,10 @@
       hostname = "nimir";
       type = "desktop";
     };
+    nixosConfigurations.dimir = (perSystem linux).nixOS {
+      hostname = "dimir";
+      type = "desktop";
+    };
 
     homeConfigurations."oliver.breitwieser@al-mac-150769" = (perSystem darwin).hm {
       hostname = "al-mac-150769";

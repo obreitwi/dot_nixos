@@ -6,6 +6,7 @@
   ...
 }: let
   isDesktop = builtins.elem hostname [
+    "dimir"
     "mimir"
     "minir"
     "mucku"
@@ -36,11 +37,11 @@ in {
     enable = isDesktop;
     stylix.enable = lib.mkDefault isDesktop;
 
-    keepass.enable = builtins.elem hostname ["mucku" "gentian"];
+    keepass.enable = builtins.elem hostname ["dimir" "mucku" "gentian"];
 
-    hyprland.enable = builtins.elem hostname ["minir" "mucku"];
+    hyprland.enable = builtins.elem hostname ["dimir" "minir" "mucku"];
 
-    nextcloud.enable = builtins.elem hostname ["mucku"];
+    nextcloud.enable = builtins.elem hostname ["dimir" "mucku"];
     redshift.enable = isDesktop;
     slock.enable = false;
     x11base.enable = builtins.elem hostname [
